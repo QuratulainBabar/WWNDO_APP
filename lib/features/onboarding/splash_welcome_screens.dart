@@ -31,7 +31,7 @@ class _SplashScreenState extends State<SplashScreen> {
       await PostAuthNavigation.continueAfterAuth(
         context,
         offerBiometricSetup: false,
-        requireVerification: false,
+        requireVerification: true,
       );
       return;
     }

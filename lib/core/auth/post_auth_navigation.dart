@@ -12,6 +12,29 @@ import '../../providers/auth_provider.dart';
 
 /// Routes user after login/register toward the correct home or onboarding step.
 abstract final class PostAuthNavigation {
+  /// Returns false and navigates away when email/phone or Sumsub KYC is incomplete.
+  /// Used by role dashboards as a hard gate against skipped onboarding.
+  static bool ensureMarketplaceAccessAllowed(BuildContext context) {
+    final user = context.read<AuthProvider>().user;
+    if (user == null) {
+      context.go('/login');
+      return false;
+    }
+    if (user.accountStatus == 'suspended') {
+      context.go('/account-suspended');
+      return false;
+    }
+    if (!user.isFullyCrossVerified) {
+      context.go('/verify-account');
+      return false;
+    }
+    if (user.needsKyc) {
+      context.go(KycVerificationGuard.routeForUser(user));
+      return false;
+    }
+    return true;
+  }
+
   static Future<void> continueAfterAuth(
     BuildContext context, {
     bool offerBiometricSetup = true,
@@ -55,9 +78,9 @@ abstract final class PostAuthNavigation {
     }
 
     // Identity verification (Sumsub) before marketplace access.
-    // Pending / rejected: keep user in KYC screens.
-    // Submitted: allow browsing; posting/bidding still blocked by KycVerificationGuard.
-    if (user.isKycPending || user.isKycRejected) {
+    // Any non-approved KYC state (pending / submitted / rejected) must stay in
+    // the KYC flow — never open role dashboards until Sumsub is approved.
+    if (user.needsKyc) {
       if (!context.mounted) return;
       context.go(KycVerificationGuard.routeForUser(user));
       return;

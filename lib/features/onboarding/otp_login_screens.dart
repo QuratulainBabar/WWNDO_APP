@@ -201,7 +201,7 @@ class _OtpLoginVerifyScreenState extends State<OtpLoginVerifyScreen> {
       } else {
         await PostAuthNavigation.continueAfterAuth(
           context,
-          requireVerification: false,
+          requireVerification: true,
         );
       }
     } on ApiException catch (e) {

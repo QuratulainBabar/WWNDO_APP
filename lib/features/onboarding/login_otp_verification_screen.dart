@@ -109,7 +109,7 @@ class _LoginOtpVerificationScreenState extends State<LoginOtpVerificationScreen>
       await PostAuthNavigation.continueAfterAuth(
         context,
         offerBiometricSetup: false,
-        requireVerification: false,
+        requireVerification: true,
       );
       return;
     }
@@ -138,7 +138,7 @@ class _LoginOtpVerificationScreenState extends State<LoginOtpVerificationScreen>
       await PostAuthNavigation.continueAfterAuth(
         context,
         offerBiometricSetup: true,
-        requireVerification: false,
+        requireVerification: true,
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -292,7 +292,7 @@ class _LoginOtpVerificationScreenState extends State<LoginOtpVerificationScreen>
         await PostAuthNavigation.continueAfterAuth(
           context,
           offerBiometricSetup: !_sessionMode,
-          requireVerification: false,
+          requireVerification: true,
         );
       }
     } on ApiException catch (e) {

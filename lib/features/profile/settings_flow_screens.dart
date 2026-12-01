@@ -36,7 +36,6 @@ import '../../data/wallet_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/kyc_provider.dart';
-import '../onboarding/kyc_flow_actions.dart';
 import '../onboarding/profile_photo_crop_screen.dart';
 import '../sender/widgets/route_country_dropdown.dart';
 
@@ -1009,11 +1008,9 @@ class _KycStatusScreenState extends State<KycStatusScreen> {
                 onPressed: kyc.loading
                     ? null
                     : () {
-                        if (status == 'submitted') {
-                          KycFlowActions.refreshAndRoute(context);
-                        } else {
-                          context.push(KycVerificationGuard.routeForUser(user));
-                        }
+                        // Always land on the pending step for this KYC state
+                        // (pending → /kyc, submitted → review, rejected → retry).
+                        context.push(KycVerificationGuard.routeForUser(user));
                       },
               ),
             AppButton(

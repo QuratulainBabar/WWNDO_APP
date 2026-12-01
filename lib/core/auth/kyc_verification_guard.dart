@@ -5,7 +5,8 @@ import 'package:provider/provider.dart';
 import '../../data/models/auth_user.dart';
 import '../../providers/auth_provider.dart';
 
-/// Blocks marketplace activity until KYC is approved (Section 2.3).
+/// Blocks marketplace access/activity until KYC is approved (Section 2.3).
+/// Pending and submitted states stay in the KYC flow — browsing is not allowed.
 abstract final class KycVerificationGuard {
   static bool canAccessMarketplace(AuthUser? user) {
     return user?.isKycApproved ?? false;

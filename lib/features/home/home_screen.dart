@@ -20,6 +20,7 @@ import '../../data/models/wallet_role.dart';
 import '../../data/platform_fees.dart';
 import '../../core/auth/auth_verification_guard.dart';
 import '../../core/auth/kyc_verification_guard.dart';
+import '../../core/auth/post_auth_navigation.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_realtime_provider.dart';
 import '../../providers/notification_realtime_provider.dart';
@@ -194,9 +195,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      context.read<AuthProvider>().refreshUser();
+      if (!PostAuthNavigation.ensureMarketplaceAccessAllowed(context)) return;
+      await context.read<AuthProvider>().refreshUser();
+      if (!mounted) return;
+      if (!PostAuthNavigation.ensureMarketplaceAccessAllowed(context)) return;
       _startNotificationRealtime();
       _attachRealtimeListener();
       _loadUnreadNotifications();

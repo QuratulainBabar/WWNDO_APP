@@ -843,13 +843,14 @@ class _KycPendingReviewScreenState extends State<KycPendingReviewScreen> {
                       : () => KycFlowActions.refreshAndRoute(context),
                 ),
               ],
-              const SizedBox(height: 16),
-              AppButton(
-                label: 'Complete verification (demo)',
-                variant: AppButtonVariant.ghost,
-                onPressed: () => KycFlowActions.completeDemoAndOpenApp(context),
-              ),
               if (demoMode) ...[
+                const SizedBox(height: 16),
+                AppButton(
+                  label: 'Complete verification (demo)',
+                  variant: AppButtonVariant.ghost,
+                  onPressed: () =>
+                      KycFlowActions.completeDemoAndOpenApp(context),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   'App demo mode is on — auto-opening shortly…',
@@ -858,10 +859,10 @@ class _KycPendingReviewScreenState extends State<KycPendingReviewScreen> {
                 ),
               ],
               const SizedBox(height: 24),
-              AppButton(
-                label: 'I\'ll wait',
-                variant: AppButtonVariant.outline,
-                onPressed: () => context.go('/role-selection'),
+              Text(
+                'Marketplace access unlocks after identity verification is approved.',
+                textAlign: TextAlign.center,
+                style: typo.sm.copyWith(height: 1.5),
               ),
             ],
           ),

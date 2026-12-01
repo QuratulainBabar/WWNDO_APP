@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/auth/selected_role.dart';
+import '../../core/auth/post_auth_navigation.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/config/demo_mode.dart';
 import '../../core/theme/app_colors.dart';
@@ -47,9 +48,12 @@ class _ReceiverHomeScreenState extends State<ReceiverHomeScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      context.read<AuthProvider>().refreshUser();
+      if (!PostAuthNavigation.ensureMarketplaceAccessAllowed(context)) return;
+      await context.read<AuthProvider>().refreshUser();
+      if (!mounted) return;
+      if (!PostAuthNavigation.ensureMarketplaceAccessAllowed(context)) return;
       _attachRealtimeListener();
       _load(silent: false);
     });

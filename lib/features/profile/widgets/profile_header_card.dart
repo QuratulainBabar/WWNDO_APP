@@ -64,7 +64,8 @@ class ProfileHeaderCard extends StatelessWidget {
       return bio.trim();
     }();
     final displayRating = profile?.rating ?? rating;
-    final crossVerified = authUser?.isFullyCrossVerified ?? false;
+    final isFullyVerified = (authUser?.isFullyCrossVerified ?? false) &&
+        (authUser?.isKycApproved ?? false);
 
     return AppCard(
       child: Row(
@@ -86,7 +87,7 @@ class ProfileHeaderCard extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(displayName, style: typo.h2),
-                    if (crossVerified)
+                    if (isFullyVerified)
                       AppBadge.verified(label: '✓ ${l10n.kycApproved}')
                     else
                       AppBadge(

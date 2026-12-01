@@ -580,7 +580,7 @@ class _LoginScreenState extends State<LoginScreen> {
         await PostAuthNavigation.continueAfterAuth(
           context,
           offerBiometricSetup: true,
-          requireVerification: false,
+          requireVerification: true,
         );
         return;
       }

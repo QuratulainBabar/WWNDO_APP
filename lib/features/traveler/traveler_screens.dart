@@ -156,7 +156,11 @@ class _RequestCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    AppAvatar(initial: request.senderInitial, size: AvatarSize.small),
+                    AppAvatar(
+                      initial: request.senderInitial,
+                      avatarUrl: request.senderAvatarUrl,
+                      size: AvatarSize.small,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       request.senderName,

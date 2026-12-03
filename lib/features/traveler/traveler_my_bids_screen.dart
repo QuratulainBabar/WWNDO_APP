@@ -257,7 +257,11 @@ class _CounterOfferCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AppAvatar(initial: bid.senderInitial, size: AvatarSize.small),
+              AppAvatar(
+                initial: bid.senderInitial,
+                avatarUrl: bid.senderAvatarUrl,
+                size: AvatarSize.small,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

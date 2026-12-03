@@ -175,7 +175,10 @@ class _BidCard extends StatelessWidget {
             children: [
               GestureDetector(
                 onTap: onViewProfile,
-                child: AppAvatar(initial: bid.initial),
+                child: AppAvatar(
+                  initial: bid.initial,
+                  avatarUrl: bid.avatarUrl,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(

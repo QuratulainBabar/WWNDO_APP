@@ -242,6 +242,7 @@ class _SenderRequestSummaryCard extends StatelessWidget {
             children: [
               AppAvatar(
                 initial: request.senderInitial,
+                avatarUrl: request.senderAvatarUrl,
                 size: AvatarSize.medium,
               ),
               const SizedBox(width: 12),

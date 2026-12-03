@@ -17,6 +17,7 @@ class Bid {
     required this.price,
     required this.travelDate,
     required this.routeMatchConfidence,
+    this.avatarUrl,
     this.flightNumber,
     this.message,
     this.featured = false,
@@ -35,6 +36,7 @@ class Bid {
   final String id;
   final String travelerName;
   final String initial;
+  final String? avatarUrl;
   final double rating;
   final int reviewCount;
   final double price;
@@ -79,6 +81,7 @@ class Bid {
     String? id,
     String? travelerName,
     String? initial,
+    String? avatarUrl,
     double? rating,
     int? reviewCount,
     double? price,
@@ -102,6 +105,7 @@ class Bid {
       id: id ?? this.id,
       travelerName: travelerName ?? this.travelerName,
       initial: initial ?? this.initial,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
       rating: rating ?? this.rating,
       reviewCount: reviewCount ?? this.reviewCount,
       price: price ?? this.price,

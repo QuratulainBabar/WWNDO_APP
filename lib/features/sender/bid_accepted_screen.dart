@@ -58,7 +58,11 @@ class BidAcceptedScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        AppAvatar(initial: bid.initial, size: AvatarSize.large),
+                        AppAvatar(
+                          initial: bid.initial,
+                          avatarUrl: bid.avatarUrl,
+                          size: AvatarSize.large,
+                        ),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(

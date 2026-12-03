@@ -233,6 +233,7 @@ class _BidTravelerProfileScreenState extends State<BidTravelerProfileScreen> {
             price: offer.amount,
             travelerName: offer.travelerName,
             initial: offer.travelerInitial,
+            avatarUrl: offer.travelerAvatarUrl,
           ),
           shipmentId: shipmentId,
           offerId: offer.id,
@@ -308,7 +309,11 @@ class _BidTravelerProfileScreenState extends State<BidTravelerProfileScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        AppAvatar(initial: bid.initial, size: AvatarSize.large),
+                        AppAvatar(
+                          initial: bid.initial,
+                          avatarUrl: bid.avatarUrl,
+                          size: AvatarSize.large,
+                        ),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(

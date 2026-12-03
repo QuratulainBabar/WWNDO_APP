@@ -6,12 +6,14 @@ class Review {
     required this.text,
     required this.date,
     this.id,
+    this.avatarUrl,
     this.shipmentId,
   });
 
   final String? id;
   final String reviewerName;
   final String initial;
+  final String? avatarUrl;
   final int rating;
   final String text;
   final String date;
@@ -40,6 +42,9 @@ class Review {
       id: json['id']?.toString(),
       reviewerName: reviewerName,
       initial: initial,
+      avatarUrl: (json['avatarUrl'] as String?)?.trim().isNotEmpty == true
+          ? (json['avatarUrl'] as String).trim()
+          : null,
       rating: rating,
       text: text,
       date: date,

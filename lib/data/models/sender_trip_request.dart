@@ -13,6 +13,7 @@ class SenderTripRequest {
     required this.parcelCategory,
     required this.senderName,
     required this.senderInitial,
+    this.senderAvatarUrl,
     required this.matchScore,
     required this.tripId,
     required this.tripPublicId,
@@ -44,6 +45,7 @@ class SenderTripRequest {
   final String description;
   final String senderName;
   final String senderInitial;
+  final String? senderAvatarUrl;
   final double? senderRating;
   final int matchScore;
   final String tripId;
@@ -131,6 +133,7 @@ class SenderTripRequest {
       size: parcelSize,
       senderName: senderName,
       senderInitial: senderInitial,
+      senderAvatarUrl: senderAvatarUrl,
       senderRating: senderRating ?? 0,
       description: description,
       meetupLocations: meetupLocations,
@@ -152,6 +155,7 @@ class SenderTripRequest {
         description: description,
         senderName: senderName,
         senderInitial: senderInitial,
+        senderAvatarUrl: senderAvatarUrl,
         senderRating: senderRating,
         matchScore: matchScore,
         tripId: tripId,
@@ -198,6 +202,10 @@ class SenderTripRequest {
       senderInitial: (json['senderInitial'] as String?)?.trim().isNotEmpty == true
           ? (json['senderInitial'] as String).trim()
           : name[0].toUpperCase(),
+      senderAvatarUrl:
+          (json['senderAvatarUrl'] as String?)?.trim().isNotEmpty == true
+              ? (json['senderAvatarUrl'] as String).trim()
+              : null,
       senderRating: (json['senderRating'] as num?)?.toDouble(),
       matchScore: (json['matchScore'] as num?)?.toInt() ?? 0,
       tripId: json['tripId'] as String? ?? '',

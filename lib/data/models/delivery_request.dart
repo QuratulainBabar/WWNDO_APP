@@ -10,6 +10,7 @@ class DeliveryRequest {
     required this.size,
     required this.senderName,
     required this.senderInitial,
+    this.senderAvatarUrl,
     required this.senderRating,
     this.description = '',
     this.senderMessage = '',
@@ -30,6 +31,7 @@ class DeliveryRequest {
   final String size;
   final String senderName;
   final String senderInitial;
+  final String? senderAvatarUrl;
   final double senderRating;
   final String description;
   /// Note from the sender about the parcel (shown on traveler detail).

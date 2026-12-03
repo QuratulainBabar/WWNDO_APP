@@ -5,6 +5,7 @@ class TravelerRequestSummary {
     required this.tripId,
     required this.tripPublicId,
     required this.travelerName,
+    this.travelerAvatarUrl,
     this.matchScore = 0,
     this.createdAt,
   });
@@ -14,6 +15,7 @@ class TravelerRequestSummary {
   final String tripId;
   final String tripPublicId;
   final String travelerName;
+  final String? travelerAvatarUrl;
   final int matchScore;
   final DateTime? createdAt;
 
@@ -31,6 +33,10 @@ class TravelerRequestSummary {
       travelerName: (json['travelerName'] as String?)?.trim().isNotEmpty == true
           ? (json['travelerName'] as String).trim()
           : 'Traveler',
+      travelerAvatarUrl:
+          (json['travelerAvatarUrl'] as String?)?.trim().isNotEmpty == true
+              ? (json['travelerAvatarUrl'] as String).trim()
+              : null,
       matchScore: (json['matchScore'] as num?)?.toInt() ?? 0,
       createdAt: createdRaw != null
           ? DateTime.tryParse(createdRaw.toString())

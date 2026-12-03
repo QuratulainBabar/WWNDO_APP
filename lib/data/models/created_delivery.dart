@@ -388,14 +388,17 @@ class CreatedDelivery {
     this.receiverPhone,
     this.receiverMeetupLocation,
     this.senderName,
+    this.senderAvatarUrl,
     this.senderId,
     this.travelerId,
     this.travelerName,
+    this.travelerAvatarUrl,
     this.tripId,
     this.tripPublicId,
     this.bidAmount,
     this.receiverId,
     this.receiverName,
+    this.receiverAvatarUrl,
     this.receiverAcceptedAt,
     this.disputed = false,
   });
@@ -432,9 +435,11 @@ class CreatedDelivery {
   final String? receiverPhone;
   final String? receiverMeetupLocation;
   final String? senderName;
+  final String? senderAvatarUrl;
   final String? senderId;
   final String? travelerId;
   final String? travelerName;
+  final String? travelerAvatarUrl;
   /// Linked traveler trip UUID, when the backend includes it.
   final String? tripId;
   /// Linked traveler trip public id (TR-…), when the backend includes it.
@@ -442,6 +447,7 @@ class CreatedDelivery {
   final double? bidAmount;
   final String? receiverId;
   final String? receiverName;
+  final String? receiverAvatarUrl;
   final String? receiverAcceptedAt;
   final bool disputed;
 
@@ -560,15 +566,18 @@ class CreatedDelivery {
       receiverPhone: json['receiverPhone']?.toString(),
       receiverMeetupLocation: json['receiverMeetupLocation']?.toString(),
       senderName: json['senderName']?.toString(),
+      senderAvatarUrl: json['senderAvatarUrl']?.toString(),
       senderId: json['senderId']?.toString(),
       travelerId: json['travelerId']?.toString(),
       travelerName: json['travelerName']?.toString(),
+      travelerAvatarUrl: json['travelerAvatarUrl']?.toString(),
       tripId: json['tripId']?.toString(),
       tripPublicId: json['tripPublicId']?.toString(),
       bidAmount: (json['bidAmount'] as num?)?.toDouble() ??
           double.tryParse('${json['bidAmount'] ?? ''}'),
       receiverId: json['receiverId']?.toString(),
       receiverName: json['receiverName']?.toString(),
+      receiverAvatarUrl: json['receiverAvatarUrl']?.toString(),
       receiverAcceptedAt: json['receiverAcceptedAt']?.toString(),
       disputed: json['disputed'] == true || json['status'] == 'disputed',
     );

@@ -26,6 +26,7 @@ class IncomingParcelRequest {
     required this.id,
     required this.senderName,
     required this.senderInitial,
+    this.senderAvatarUrl,
     required this.parcelType,
     required this.weightKg,
     required this.pickupLocation,
@@ -38,6 +39,7 @@ class IncomingParcelRequest {
   final String id;
   final String senderName;
   final String senderInitial;
+  final String? senderAvatarUrl;
   final String parcelType;
   final double weightKg;
   final String pickupLocation;
@@ -55,6 +57,7 @@ class IncomingParcelRequest {
       id: id,
       senderName: senderName,
       senderInitial: senderInitial,
+      senderAvatarUrl: senderAvatarUrl,
       parcelType: parcelType,
       weightKg: weightKg,
       pickupLocation: pickupLocation,

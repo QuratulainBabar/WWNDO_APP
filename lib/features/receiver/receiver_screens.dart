@@ -825,6 +825,7 @@ class _ReceiverChatScreenState extends State<ReceiverChatScreen>
   bool _loading = true;
   String? _error;
   String _peerName = 'Contact';
+  String? _peerAvatarUrl;
   String _shipmentId = '';
   String? _conversationId;
 
@@ -885,6 +886,7 @@ class _ReceiverChatScreenState extends State<ReceiverChatScreen>
       setState(() {
         chatMessages = List.of(detail.messages);
         _peerName = widget.contactName ?? detail.name;
+        _peerAvatarUrl = detail.avatarUrl;
         _shipmentId = detail.shipmentId;
         _loading = false;
       });
@@ -1039,6 +1041,7 @@ class _ReceiverChatScreenState extends State<ReceiverChatScreen>
                             children: buildChatThreadChildren(
                               chatMessages,
                               peerInitial: initial,
+                              peerAvatarUrl: _peerAvatarUrl,
                             ),
                           ),
           ),

@@ -138,6 +138,7 @@ class _CounterOfferDetailScreenState extends State<CounterOfferDetailScreen> {
       id: offer.id,
       travelerName: offer.travelerName,
       initial: offer.travelerInitial,
+      avatarUrl: offer.travelerAvatarUrl,
       rating: offer.travelerRating ?? 0,
       reviewCount: offer.travelerReviewCount,
       price: offer.amount,
@@ -407,6 +408,7 @@ class _CounterOfferDetailScreenState extends State<CounterOfferDetailScreen> {
                               children: [
                                 AppAvatar(
                                   initial: offer.travelerInitial,
+                                  avatarUrl: offer.travelerAvatarUrl,
                                   size: AvatarSize.large,
                                 ),
                                 const SizedBox(width: 14),

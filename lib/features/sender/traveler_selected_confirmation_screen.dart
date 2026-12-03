@@ -72,6 +72,7 @@ class _TravelerSelectedConfirmationScreenState
               price: offer.amount,
               travelerName: offer.travelerName,
               initial: offer.travelerInitial,
+              avatarUrl: offer.travelerAvatarUrl,
             ),
             shipmentId: shipmentId,
             offerId: offer.id,

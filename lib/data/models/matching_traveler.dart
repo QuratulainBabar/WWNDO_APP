@@ -8,6 +8,7 @@ class MatchingTraveler {
     required this.travelerId,
     required this.travelerName,
     required this.initial,
+    this.avatarUrl,
     required this.rating,
     required this.reviewCount,
     required this.travelDate,
@@ -35,6 +36,7 @@ class MatchingTraveler {
   final String travelerId;
   final String travelerName;
   final String initial;
+  final String? avatarUrl;
   final double rating;
   final int reviewCount;
   final DateTime travelDate;
@@ -114,6 +116,9 @@ class MatchingTraveler {
       travelerId: json['travelerId'] as String? ?? '',
       travelerName: name,
       initial: initial,
+      avatarUrl: (json['avatarUrl'] as String?)?.trim().isNotEmpty == true
+          ? (json['avatarUrl'] as String).trim()
+          : null,
       rating: (json['rating'] as num?)?.toDouble() ?? 0,
       reviewCount: (json['reviewCount'] as num?)?.toInt() ?? 0,
       travelDate: travelDate,
@@ -144,6 +149,7 @@ class MatchingTraveler {
       id: tripId.isNotEmpty ? tripId : (tripPublicId ?? travelerId),
       travelerName: travelerName,
       initial: initial,
+      avatarUrl: avatarUrl,
       rating: rating,
       reviewCount: reviewCount,
       price: price,

@@ -7,6 +7,7 @@ class ChatConversationPreview {
     required this.id,
     required this.name,
     required this.initial,
+    this.avatarUrl,
     required this.lastMessage,
     required this.time,
     required this.shipmentId,
@@ -21,6 +22,7 @@ class ChatConversationPreview {
   final String id;
   final String name;
   final String initial;
+  final String? avatarUrl;
   final String lastMessage;
   final String time;
   final String shipmentId;
@@ -54,6 +56,7 @@ class ChatConversationPreview {
       id: id,
       name: name,
       initial: initial,
+      avatarUrl: avatarUrl,
       lastMessage: lastMessage,
       time: time,
       shipmentId: shipmentId,
@@ -80,6 +83,9 @@ class ChatConversationPreview {
       initial: (initialRaw != null && initialRaw.isNotEmpty)
           ? initialRaw[0].toUpperCase()
           : (name.isNotEmpty ? name[0].toUpperCase() : '?'),
+      avatarUrl: (json['avatarUrl'] as String?)?.trim().isNotEmpty == true
+          ? (json['avatarUrl'] as String).trim()
+          : null,
       lastMessage: lastIsImage ? 'Photo' : rawLast,
       time: json['time'] as String? ?? '',
       shipmentId: json['shipmentId'] as String? ?? '',

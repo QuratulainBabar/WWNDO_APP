@@ -111,7 +111,11 @@ class _RecentReviewsSectionState extends State<RecentReviewsSection> {
                 children: [
                   Row(
                     children: [
-                      AppAvatar(initial: r.initial, size: AvatarSize.small),
+                      AppAvatar(
+                        initial: r.initial,
+                        avatarUrl: r.avatarUrl,
+                        size: AvatarSize.small,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(

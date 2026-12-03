@@ -48,6 +48,7 @@ class _TravelerChatScreenState extends State<TravelerChatScreen>
   String _shipmentId = '';
   String? _conversationId;
   bool _unlocked = true;
+  String? _peerAvatarUrl;
   String? _meetupLocation;
 
   @override
@@ -66,6 +67,7 @@ class _TravelerChatScreenState extends State<TravelerChatScreen>
   void initState() {
     super.initState();
     _peerName = widget.contactName ?? widget.bid?.senderName ?? 'Contact';
+    _peerAvatarUrl = widget.bid?.senderAvatarUrl;
     _conversationId = widget.conversationId;
     _shipmentId = widget.bid?.requestId ?? '';
     initChatMessages(const []);
@@ -135,6 +137,7 @@ class _TravelerChatScreenState extends State<TravelerChatScreen>
       setState(() {
         chatMessages = List.of(detail.messages);
         _peerName = detail.name;
+        _peerAvatarUrl = detail.avatarUrl ?? _peerAvatarUrl;
         _shipmentId = detail.shipmentId;
         _unlocked = detail.unlocked;
         _loading = false;
@@ -327,6 +330,7 @@ class _TravelerChatScreenState extends State<TravelerChatScreen>
                             ),
                             children: buildChatThreadChildren(
                               chatMessages,
+                              peerAvatarUrl: _peerAvatarUrl,
                               peerInitial: widget.bid?.senderInitial ??
                                   (sender.isNotEmpty
                                       ? sender[0].toUpperCase()

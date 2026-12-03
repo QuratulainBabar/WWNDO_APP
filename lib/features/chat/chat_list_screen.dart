@@ -371,7 +371,11 @@ class _ChatListTile extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _Avatar(initial: conversation.initial, locked: locked),
+                  _Avatar(
+                    initial: conversation.initial,
+                    avatarUrl: conversation.avatarUrl,
+                    locked: locked,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -525,18 +529,25 @@ String _inboxDisplayTime(
 
 /// Avatar with an optional lock badge for threads that aren't unlocked yet.
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.initial, required this.locked});
+  const _Avatar({
+    required this.initial,
+    required this.locked,
+    this.avatarUrl,
+  });
 
   final String initial;
+  final String? avatarUrl;
   final bool locked;
 
   @override
   Widget build(BuildContext context) {
-    if (!locked) return AppAvatar(initial: initial);
+    if (!locked) {
+      return AppAvatar(initial: initial, avatarUrl: avatarUrl);
+    }
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        AppAvatar(initial: initial),
+        AppAvatar(initial: initial, avatarUrl: avatarUrl),
         Positioned(
           right: -2,
           bottom: -2,

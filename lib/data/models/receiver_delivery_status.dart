@@ -130,6 +130,7 @@ extension CreatedDeliveryReceiverX on CreatedDelivery {
       id: displayId,
       senderName: name,
       senderInitial: name.isNotEmpty ? name[0].toUpperCase() : 'S',
+      senderAvatarUrl: senderAvatarUrl,
       parcelType: parcelCategory,
       weightKg: weightKg,
       pickupLocation: exactDisplayFrom,

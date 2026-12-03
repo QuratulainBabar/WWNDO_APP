@@ -55,6 +55,7 @@ class _SenderChatScreenState extends State<SenderChatScreen>
   bool _loading = true;
   String? _error;
   String _peerName = 'Contact';
+  String? _peerAvatarUrl;
   String _shipmentId = '';
   String? _conversationId;
   bool _unlocked = true;
@@ -129,6 +130,7 @@ class _SenderChatScreenState extends State<SenderChatScreen>
       setState(() {
         chatMessages = List.of(detail.messages);
         _peerName = widget.contactName ?? detail.name;
+        _peerAvatarUrl = detail.avatarUrl;
         _shipmentId = detail.shipmentId;
         _unlocked = detail.unlocked;
         _loading = false;
@@ -307,6 +309,7 @@ class _SenderChatScreenState extends State<SenderChatScreen>
                             children: buildChatThreadChildren(
                               chatMessages,
                               peerInitial: initial,
+                              peerAvatarUrl: _peerAvatarUrl,
                             ),
                           ),
           ),

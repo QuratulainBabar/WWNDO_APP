@@ -284,6 +284,7 @@ class _BidRequestsScreenState extends State<BidRequestsScreen> {
             price: offer.amount,
             travelerName: offer.travelerName,
             initial: offer.travelerInitial,
+            avatarUrl: offer.travelerAvatarUrl,
           ),
           shipmentId: widget.shipmentId,
           offerId: offer.id,
@@ -681,7 +682,11 @@ class _SelectedTravelerRow extends StatelessWidget {
 
     return Row(
       children: [
-        AppAvatar(initial: initial, size: AvatarSize.small),
+        AppAvatar(
+          initial: initial,
+          avatarUrl: request.travelerAvatarUrl,
+          size: AvatarSize.small,
+        ),
         const SizedBox(width: 10),
         Expanded(
           child: Text(name, style: typo.sm.copyWith(fontWeight: FontWeight.w600)),
@@ -735,7 +740,11 @@ class _MatchingTravelerCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                AppAvatar(initial: bid.initial, size: AvatarSize.medium),
+                AppAvatar(
+                  initial: bid.initial,
+                  avatarUrl: bid.avatarUrl,
+                  size: AvatarSize.medium,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

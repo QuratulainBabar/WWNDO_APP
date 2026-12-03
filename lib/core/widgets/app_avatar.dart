@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config/api_config.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
@@ -10,10 +11,12 @@ class AppAvatar extends StatelessWidget {
     super.key,
     required this.initial,
     this.size = AvatarSize.medium,
+    this.avatarUrl,
   });
 
   final String initial;
   final AvatarSize size;
+  final String? avatarUrl;
 
   double get _dimension => switch (size) {
         AvatarSize.small => 30,
@@ -27,11 +30,8 @@ class AppAvatar extends StatelessWidget {
         AvatarSize.large => typo.avatarLg,
       };
 
-  @override
-  Widget build(BuildContext context) {
-    final typo = context.typo;
+  Widget _initialFallback(AppTypography typo) {
     final color = AppColors.primary.withValues(alpha: 0.12);
-
     return Container(
       width: _dimension,
       height: _dimension,
@@ -43,6 +43,25 @@ class AppAvatar extends StatelessWidget {
       child: Text(
         initial.toUpperCase(),
         style: _textStyle(typo),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final typo = context.typo;
+    final url = (avatarUrl ?? '').trim();
+    if (url.isEmpty) return _initialFallback(typo);
+
+    return ClipOval(
+      child: Image.network(
+        ApiConfig.resolveUploadUrl(url),
+        width: _dimension,
+        height: _dimension,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stackTrace) =>
+            _initialFallback(typo),
       ),
     );
   }

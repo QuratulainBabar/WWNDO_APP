@@ -10,6 +10,7 @@ class SenderCounterOffer {
     required this.tripId,
     required this.travelerName,
     required this.travelerInitial,
+    this.travelerAvatarUrl,
     required this.fromCity,
     required this.toCity,
     required this.travelDate,
@@ -38,6 +39,7 @@ class SenderCounterOffer {
   final String tripId;
   final String travelerName;
   final String travelerInitial;
+  final String? travelerAvatarUrl;
   final double? travelerRating;
   final int travelerReviewCount;
   final String? travelerBio;
@@ -129,6 +131,10 @@ class SenderCounterOffer {
       tripId: tripId,
       travelerName: travelerName,
       travelerInitial: initial,
+      travelerAvatarUrl:
+          (json['travelerAvatarUrl'] as String?)?.trim().isNotEmpty == true
+              ? (json['travelerAvatarUrl'] as String).trim()
+              : null,
       travelerRating: (json['travelerRating'] as num?)?.toDouble(),
       travelerReviewCount: (json['travelerReviewCount'] as num?)?.toInt() ?? 0,
       travelerBio: (json['travelerBio'] as String?)?.trim(),

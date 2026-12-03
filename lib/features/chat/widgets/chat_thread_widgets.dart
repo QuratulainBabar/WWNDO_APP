@@ -14,6 +14,7 @@ import 'chat_image_attachment.dart';
 List<Widget> buildChatThreadChildren(
   List<ChatMessage> messages, {
   required String peerInitial,
+  String? peerAvatarUrl,
 }) {
   final children = <Widget>[];
   var placedGenericSeparator = false;
@@ -46,6 +47,7 @@ List<Widget> buildChatThreadChildren(
         child: ChatMessageBubble(
           message: message,
           peerInitial: peerInitial,
+          peerAvatarUrl: peerAvatarUrl,
           isLastInGroup: isLastInGroup,
         ),
       ),
@@ -160,11 +162,13 @@ class ChatMessageBubble extends StatelessWidget {
     super.key,
     required this.message,
     required this.peerInitial,
+    this.peerAvatarUrl,
     required this.isLastInGroup,
   });
 
   final ChatMessage message;
   final String peerInitial;
+  final String? peerAvatarUrl;
 
   /// Last message of a same-author run — gets the tail, avatar, and meta row.
   final bool isLastInGroup;
@@ -218,7 +222,11 @@ class ChatMessageBubble extends StatelessWidget {
     final avatarSlot = SizedBox(
       width: 30,
       child: isLastInGroup
-          ? AppAvatar(initial: peerInitial, size: AvatarSize.small)
+          ? AppAvatar(
+              initial: peerInitial,
+              avatarUrl: peerAvatarUrl,
+              size: AvatarSize.small,
+            )
           : null,
     );
 

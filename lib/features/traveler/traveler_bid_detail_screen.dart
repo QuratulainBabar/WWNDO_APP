@@ -173,6 +173,7 @@ class _TravelerBidDetailScreenState extends State<TravelerBidDetailScreen> {
                         children: [
                           AppAvatar(
                             initial: bid.senderInitial,
+                            avatarUrl: bid.senderAvatarUrl,
                             size: AvatarSize.large,
                           ),
                           const SizedBox(width: 14),

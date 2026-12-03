@@ -9,11 +9,13 @@ class ChatThreadDetail {
     required this.name,
     required this.shipmentId,
     required this.messages,
+    this.avatarUrl,
     this.unlocked = true,
   });
 
   final String id;
   final String name;
+  final String? avatarUrl;
   final String shipmentId;
   final List<ChatMessage> messages;
   final bool unlocked;
@@ -81,6 +83,9 @@ class ChatRepository {
     return ChatThreadDetail(
       id: convMap['id'] as String? ?? id,
       name: convMap['name'] as String? ?? 'Contact',
+      avatarUrl: (convMap['avatarUrl'] as String?)?.trim().isNotEmpty == true
+          ? (convMap['avatarUrl'] as String).trim()
+          : null,
       shipmentId: convMap['shipmentId'] as String? ?? '',
       messages: messages,
       unlocked: _readUnlocked(convMap['unlocked']),

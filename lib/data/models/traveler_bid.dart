@@ -51,6 +51,7 @@ class TravelerBid {
     required this.tripId,
     required this.senderName,
     required this.senderInitial,
+    this.senderAvatarUrl,
     required this.fromCity,
     required this.toCity,
     required this.deliveryDate,
@@ -73,6 +74,7 @@ class TravelerBid {
   final String tripId;
   final String senderName;
   final String senderInitial;
+  final String? senderAvatarUrl;
   final String fromCity;
   final String toCity;
   final DateTime deliveryDate;
@@ -176,6 +178,10 @@ class TravelerBid {
       tripId: tripId,
       senderName: senderName,
       senderInitial: initial,
+      senderAvatarUrl:
+          (json['senderAvatarUrl'] as String?)?.trim().isNotEmpty == true
+              ? (json['senderAvatarUrl'] as String).trim()
+              : null,
       fromCity: fromCity,
       toCity: toCity,
       deliveryDate: travelRaw is String

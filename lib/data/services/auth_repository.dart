@@ -808,26 +808,37 @@ class AuthRepository {
     return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
-  Future<String?> uploadAvatar(String filePath) async {
-    if (_isDemoMode) return null;
+  Future<AvatarUploadResult> uploadAvatar(
+    String filePath, {
+    bool applyImmediately = false,
+  }) async {
+    if (_isDemoMode) {
+      return _applyDemoAvatarUpload(applyImmediately: applyImmediately);
+    }
     final data = await _apiClient.postMultipart(
       '/auth/profile/avatar',
+      fields: {
+        if (applyImmediately) 'applyImmediately': 'true',
+      },
       files: [MultipartFilePart(field: 'avatar', filePath: filePath)],
       authenticated: true,
     );
     return _applyAvatarResponse(data);
   }
 
-  Future<String?> uploadAvatarBytes(
+  Future<AvatarUploadResult> uploadAvatarBytes(
     List<int> bytes, {
     String filename = 'avatar.png',
+    bool applyImmediately = false,
   }) async {
     if (_isDemoMode) {
-      // Keep local preview for demo; no remote URL.
-      return null;
+      return _applyDemoAvatarUpload(applyImmediately: applyImmediately);
     }
     final data = await _apiClient.postMultipart(
       '/auth/profile/avatar',
+      fields: {
+        if (applyImmediately) 'applyImmediately': 'true',
+      },
       files: [
         MultipartFilePart(
           field: 'avatar',
@@ -840,24 +851,86 @@ class AuthRepository {
     return _applyAvatarResponse(data);
   }
 
-  Future<String?> _applyAvatarResponse(Map<String, dynamic> data) async {
-    final url = (data['avatarUrl'] as String?)?.trim().isNotEmpty == true
-        ? (data['avatarUrl'] as String).trim()
-        : ((data['user'] is Map)
-            ? ((data['user'] as Map)['avatarUrl'] as String?)?.trim()
-            : null);
-    if (url == null || url.isEmpty || _currentUser == null) return url;
+  Future<AvatarUploadResult> _applyDemoAvatarUpload({
+    required bool applyImmediately,
+  }) async {
+    // Demo mirrors backend: Edit Profile is always pending; signup can go live.
+    final goLive =
+        applyImmediately && (_currentUser?.avatarUrl ?? '').trim().isEmpty;
+    if (_currentUser != null) {
+      final updated = goLive
+          ? _currentUser!.copyWith(
+              clearPendingAvatarUrl: true,
+              avatarReviewStatus: 'none',
+            )
+          : _currentUser!.copyWith(
+              pendingAvatarUrl: 'demo-pending',
+              avatarReviewStatus: 'pending',
+            );
+      _currentUser = updated;
+      await _tokenStorage.saveUser(updated);
+    }
+    return AvatarUploadResult(
+      pendingApproval: !goLive,
+      avatarReviewStatus: goLive ? 'none' : 'pending',
+      pendingAvatarUrl: goLive ? null : 'demo-pending',
+      avatarUrl: _currentUser?.avatarUrl,
+    );
+  }
 
-    final updated = _currentUser!.copyWith(avatarUrl: url);
-    _currentUser = updated;
-    await _tokenStorage.saveUser(updated);
-    return url;
+  Future<AvatarUploadResult> _applyAvatarResponse(
+    Map<String, dynamic> data,
+  ) async {
+    final userMap = data['user'] is Map
+        ? Map<String, dynamic>.from(data['user'] as Map)
+        : null;
+    final avatarUrl = _nonEmptyString(data['avatarUrl']) ??
+        (userMap != null ? _nonEmptyString(userMap['avatarUrl']) : null);
+    final pendingAvatarUrl = _nonEmptyString(data['pendingAvatarUrl']) ??
+        (userMap != null ? _nonEmptyString(userMap['pendingAvatarUrl']) : null);
+    final avatarReviewStatus = _nonEmptyString(data['avatarReviewStatus']) ??
+        (userMap != null
+            ? _nonEmptyString(userMap['avatarReviewStatus'])
+            : null);
+    final pendingApproval = data['pendingApproval'] == true ||
+        (avatarReviewStatus?.toLowerCase() == 'pending') ||
+        (pendingAvatarUrl != null && pendingAvatarUrl.isNotEmpty);
+
+    if (_currentUser != null) {
+      final updated = _currentUser!.copyWith(
+        avatarUrl: avatarUrl ?? _currentUser!.avatarUrl,
+        pendingAvatarUrl: pendingAvatarUrl,
+        clearPendingAvatarUrl: !pendingApproval,
+        avatarReviewStatus: avatarReviewStatus ??
+            (pendingApproval ? 'pending' : _currentUser!.avatarReviewStatus),
+      );
+      _currentUser = updated;
+      await _tokenStorage.saveUser(updated);
+    }
+
+    return AvatarUploadResult(
+      avatarUrl: avatarUrl ?? _currentUser?.avatarUrl,
+      pendingAvatarUrl: pendingAvatarUrl,
+      avatarReviewStatus: avatarReviewStatus ??
+          (pendingApproval ? 'pending' : _currentUser?.avatarReviewStatus),
+      pendingApproval: pendingApproval,
+    );
+  }
+
+  static String? _nonEmptyString(Object? value) {
+    final text = value?.toString().trim();
+    if (text == null || text.isEmpty) return null;
+    return text;
   }
 
   Future<void> deleteAvatar() async {
     if (_isDemoMode) {
       if (_currentUser != null) {
-        final updated = _currentUser!.copyWith(clearAvatarUrl: true);
+        final updated = _currentUser!.copyWith(
+          clearAvatarUrl: true,
+          clearPendingAvatarUrl: true,
+          avatarReviewStatus: 'none',
+        );
         _currentUser = updated;
         await _tokenStorage.saveUser(updated);
       }
@@ -867,7 +940,11 @@ class AuthRepository {
     await _apiClient.delete('/auth/profile/avatar', authenticated: true);
     if (_currentUser == null) return;
 
-    final updated = _currentUser!.copyWith(clearAvatarUrl: true);
+    final updated = _currentUser!.copyWith(
+      clearAvatarUrl: true,
+      clearPendingAvatarUrl: true,
+      avatarReviewStatus: 'none',
+    );
     _currentUser = updated;
     await _tokenStorage.saveUser(updated);
   }
@@ -911,4 +988,26 @@ class AuthRepository {
     );
     await logout(forceFull: true);
   }
+}
+
+/// Result of `POST /auth/profile/avatar`.
+class AvatarUploadResult {
+  const AvatarUploadResult({
+    this.avatarUrl,
+    this.pendingAvatarUrl,
+    this.avatarReviewStatus,
+    required this.pendingApproval,
+  });
+
+  /// Live (approved) avatar URL after the upload.
+  final String? avatarUrl;
+
+  /// Pending URL when Admin review is required.
+  final String? pendingAvatarUrl;
+
+  /// none | pending | approved | rejected
+  final String? avatarReviewStatus;
+
+  /// True when the upload did not replace the live avatar yet.
+  final bool pendingApproval;
 }

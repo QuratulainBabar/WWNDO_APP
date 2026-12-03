@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/config/demo_mode.dart';
 import '../core/widgets/app_toast.dart';
+import '../providers/auth_provider.dart';
 import '../providers/wallet_provider.dart';
 import 'models/wallet_role.dart';
 import 'parcel_creation_wallet_validation.dart';
@@ -48,13 +49,33 @@ abstract final class WalletGate {
         ParcelCreationWalletValidation.insufficientBalanceMessage,
       );
 
-  static Future<bool> ensureTravelerTripCreation(BuildContext context) =>
-      ensureMinimum(
-        context,
-        WalletRole.traveler,
-        PlatformFees.minWalletTravelerUsd,
-        'Minimum ${WalletService.formatMajor(PlatformFees.minWalletTravelerUsd)} wallet balance is required to create a trip.',
-      );
+  /// Traveler trip gate: Europe €5 / non-Europe $5 (USD wallet check via backend).
+  static Future<bool> ensureTravelerTripCreation(BuildContext context) async {
+    final countryCode = context.read<AuthProvider>().user?.countryCode;
+    final presentment = PlatformFees.travelerFeeForCountry(countryCode);
+
+    var minUsd = presentment.amountMajor;
+    try {
+      if (!context.read<DemoModeProvider>().enabled) {
+        final data =
+            await context.read<WalletProvider>().fetchTravelerFee();
+        final usdCents = data['usdCents'] ?? data['minWalletUsdCents'];
+        if (usdCents is num && usdCents > 0) {
+          minUsd = usdCents / 100.0;
+        }
+      }
+    } catch (_) {
+      // Fall back to presentment major amount when fee endpoint is unavailable.
+    }
+
+    if (!context.mounted) return false;
+    return ensureMinimum(
+      context,
+      WalletRole.traveler,
+      minUsd,
+      'Minimum ${presentment.label} wallet balance is required to create a trip.',
+    );
+  }
 
   static Future<bool> ensureReceiverAccept(
     BuildContext context, {

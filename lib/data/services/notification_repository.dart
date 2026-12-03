@@ -60,9 +60,23 @@ class NotificationRepository {
   }
 
   Future<void> markAllRead({required WalletRole role}) async {
-    if (_isDemoMode) return;
+    if (_isDemoMode) {
+      NotificationService.markAllRead(role);
+      return;
+    }
     await _apiClient.post(
       '/notifications/mark-all-read?role=${role.queryParam}',
+      authenticated: true,
+    );
+  }
+
+  Future<void> clearAll({required WalletRole role}) async {
+    if (_isDemoMode) {
+      NotificationService.clearAll(role);
+      return;
+    }
+    await _apiClient.post(
+      '/notifications/clear-all?role=${role.queryParam}',
       authenticated: true,
     );
   }

@@ -2090,13 +2090,13 @@ abstract final class StaticData {
 
   /// Document platform fees (USD) — same rates as Object.
   static const platformFeeDocumentSenderUsd = 2.0;
-  static const platformFeeDocumentTravelerUsd = 3.0;
+  static const platformFeeDocumentTravelerUsd = 5.0;
   static const platformFeeDocumentReceiverUsd = 2.0;
   static const platformFeeDocumentSenderPaysReceiverUsd = 3.0;
 
   /// Object platform fees (USD) — same rates as Document.
   static const platformFeeObjectSenderUsd = 2.0;
-  static const platformFeeObjectTravelerUsd = 3.0;
+  static const platformFeeObjectTravelerUsd = 5.0;
   static const platformFeeObjectReceiverUsd = 2.0;
   static const platformFeeObjectSenderPaysReceiverUsd = 3.0;
 
@@ -2131,7 +2131,7 @@ abstract final class StaticData {
         : platformFeeObjectSenderUsd;
   }
 
-  /// Traveler platform fee for a parcel category — always $3.
+  /// Traveler platform fee for a parcel category — country-based on live path.
   static double travelerPlatformFeeUsd(String category) {
     // Keep Document/Object constants in sync; prefer PlatformFees as source of truth.
     return PlatformFees.travelerPlatformFeeUsd(category);

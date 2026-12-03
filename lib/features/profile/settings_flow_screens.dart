@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -11,7 +13,6 @@ import '../../core/config/demo_mode.dart';
 import '../../core/navigation/app_navigation.dart';
 import '../../core/phone/phone_countries.dart';
 import '../../core/platform/keyboard_utils.dart';
-import '../../core/platform/temp_image_file.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/app_avatar.dart';
@@ -95,6 +96,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(context.read<AuthProvider>().refreshUser());
+    });
     final user = context.read<AuthProvider>().user;
     _nameController = TextEditingController(text: user?.name ?? '');
     _emailController = TextEditingController(text: user?.email ?? '');
@@ -133,8 +138,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ? ''
           : PhoneCountries.formatNationalAsYouType(nationalRaw, _phoneCountry),
     );
-    _photoPath = ProfileDemoStore.photoPathFor(_walletRole);
-    _photoPreviewBytes = ProfileDemoStore.photoBytesFor(_walletRole);
+    // Prefer the approved remote photo. Only fall back to local demo bytes when
+    // there is no live avatar (e.g. signup upload failed and user retries here).
+    final hasRemoteAvatar = (user?.avatarUrl ?? '').trim().isNotEmpty;
+    if (hasRemoteAvatar) {
+      _photoPath = null;
+      _photoPreviewBytes = null;
+    } else {
+      _photoPath = ProfileDemoStore.photoPathFor(_walletRole);
+      _photoPreviewBytes = ProfileDemoStore.photoBytesFor(_walletRole);
+    }
   }
 
   WalletRole get _walletRole => switch (widget.role) {
@@ -169,13 +182,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
     if (!mounted) return;
 
-    // Cancel → do not add a photo; clear any newly selected photo.
+    // Cancel → discard an unsaved pick; keep the live approved photo.
     if (result is ImageSourceSheetCancel) {
+      final auth = context.read<AuthProvider>();
+      final hasRemote = _hasExistingRemotePhoto(auth);
       setState(() {
         _croppedPhotoBytes = null;
-        _photoPreviewBytes = null;
-        _photoPath = null;
-        _removeProfilePhoto = true;
+        _photoPreviewBytes = hasRemote
+            ? null
+            : ProfileDemoStore.photoBytesFor(_walletRole);
+        _photoPath =
+            hasRemote ? null : ProfileDemoStore.photoPathFor(_walletRole);
+        _removeProfilePhoto = false;
       });
       return;
     }
@@ -318,6 +336,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     try {
       final national = PhoneCountries.nationalDigits(_phoneController.text);
+      // Fields always save independently of photo approval.
       await auth.updateProfile(
         name: name,
         email: email,
@@ -326,25 +345,83 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         phone: PhoneCountries.formatFull(_phoneCountry, _phoneController.text),
         countryCode: _countryIso!,
       );
+
+      var photoPendingApproval = false;
+      var submittedPhoto = false;
+      String? photoError;
       final cropped = _croppedPhotoBytes;
+
       if (_removeProfilePhoto) {
         ProfileDemoStore.clearPhotoForAllRoles();
         try {
           await auth.deleteAvatar();
-        } catch (_) {
-          // Non-fatal — profile fields still saved.
+          if (mounted) {
+            setState(() {
+              _croppedPhotoBytes = null;
+              _photoPreviewBytes = null;
+              _photoPath = null;
+              _removeProfilePhoto = false;
+            });
+          }
+        } catch (e) {
+          photoError = e is ApiException
+              ? e.message
+              : 'Could not remove profile photo. Please try again.';
         }
       } else if (cropped != null && cropped.isNotEmpty) {
-        final path = await writeTempImageFile(cropped);
-        ProfileDemoStore.setPhotoForAllRoles(path: path, bytes: cropped);
         try {
-          await auth.uploadAvatarBytes(cropped);
+          // Edit Profile never applies immediately — always pending approval.
+          final result = await auth.uploadAvatarBytes(cropped);
+          submittedPhoto = true;
+          // Never publish the pending bytes as the live profile photo.
+          ProfileDemoStore.clearPhotoForAllRoles();
+          await auth.refreshUser();
+          final status =
+              (auth.user?.avatarReviewStatus ?? result.avatarReviewStatus ?? '')
+                  .toLowerCase();
+          photoPendingApproval = result.pendingApproval ||
+              status == 'pending' ||
+              (auth.user?.pendingAvatarUrl ?? '').trim().isNotEmpty;
+          if (mounted) {
+            setState(() {
+              _croppedPhotoBytes = null;
+              _photoPreviewBytes = null;
+              _photoPath = null;
+              _removeProfilePhoto = false;
+            });
+          }
+        } on ApiException catch (e) {
+          photoError = e.message;
         } catch (_) {
-          // Non-fatal — profile fields still saved.
+          photoError = context.tr(
+            'Could not submit profile photo for approval. Please try again.',
+          );
         }
       }
+
       if (!mounted) return;
-      AppToast.success(context, context.l10n.profileUpdated);
+
+      if (photoError != null) {
+        // Fields may already be saved; surface photo failure clearly.
+        AppToast.error(context, photoError);
+        return;
+      }
+
+      if (submittedPhoto && photoPendingApproval) {
+        AppToast.success(
+          context,
+          context.tr(
+            'Profile photo submitted for approval. Your current photo will remain visible until approved.',
+          ),
+        );
+        // Stay on Edit Profile so Pending Approval badge remains visible.
+        return;
+      }
+
+      AppToast.success(
+        context,
+        context.tr('Profile updated successfully'),
+      );
       context.pushReplacement('/edit-profile/success', extra: widget.role);
     } on ApiException catch (e) {
       if (mounted) AppToast.error(context, e.message);
@@ -421,6 +498,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final caption = hasPhoto
         ? context.l10n.tapToChangePhoto
         : context.l10n.tapToUploadPhoto;
+    final reviewStatus =
+        (auth.user?.avatarReviewStatus ?? 'none').toLowerCase();
+    final showPending =
+        reviewStatus == 'pending' && _croppedPhotoBytes == null;
+    final showApproved =
+        reviewStatus == 'approved' &&
+        _croppedPhotoBytes == null &&
+        hasPhoto;
+    final showRejected =
+        reviewStatus == 'rejected' && _croppedPhotoBytes == null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -440,6 +527,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 caption,
                 style: typo.sm.copyWith(color: AppColors.textSecondary),
               ),
+              if (showPending) ...[
+                const SizedBox(height: 10),
+                _PhotoReviewStatus(
+                  badge: context.tr('Pending Approval'),
+                  badgeColor: AppColors.warning,
+                  message: context.tr('New photo under review'),
+                  icon: Icons.schedule_rounded,
+                ),
+              ] else if (showRejected) ...[
+                const SizedBox(height: 10),
+                _PhotoReviewStatus(
+                  badge: context.tr('Rejected'),
+                  badgeColor: AppColors.danger,
+                  message: context.tr('Please upload another photo'),
+                  icon: Icons.cancel_outlined,
+                ),
+              ] else if (showApproved) ...[
+                const SizedBox(height: 10),
+                _PhotoReviewStatus(
+                  badge: context.tr('Approved'),
+                  badgeColor: AppColors.success,
+                  message: context.tr('New photo is now active'),
+                  icon: Icons.check_circle_outline,
+                ),
+              ],
             ],
           ),
         ),
@@ -494,6 +606,62 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             bottom: AppFieldSpacing.bottom,
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _PhotoReviewStatus extends StatelessWidget {
+  const _PhotoReviewStatus({
+    required this.badge,
+    required this.badgeColor,
+    this.message,
+    this.icon = Icons.schedule_rounded,
+  });
+
+  final String badge;
+  final Color badgeColor;
+  final String? message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final typo = context.typo;
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: badgeColor.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: badgeColor),
+              const SizedBox(width: 6),
+              Text(
+                badge,
+                style: typo.caption.copyWith(
+                  color: badgeColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (message != null && message!.trim().isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            message!,
+            textAlign: TextAlign.center,
+            style: typo.sm.copyWith(
+              color: badgeColor,
+              fontWeight: FontWeight.w600,
+              height: 1.35,
+            ),
+          ),
+        ],
       ],
     );
   }

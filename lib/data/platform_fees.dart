@@ -1,18 +1,68 @@
 import '../core/currency/app_currency.dart';
 import 'models/created_delivery.dart';
 
+/// Traveler fee presentment resolved from profile country (mirrors backend fees.js).
+class TravelerFeePresentment {
+  const TravelerFeePresentment({
+    required this.amountMajor,
+    required this.currencyCode,
+    required this.isEurope,
+  });
+
+  final double amountMajor;
+  final String currencyCode;
+  final bool isEurope;
+
+  int get amountCents => (amountMajor * 100).round();
+
+  String get label {
+    if (currencyCode == 'EUR') {
+      return '€${amountMajor.toStringAsFixed(2)}';
+    }
+    return '\$${amountMajor.toStringAsFixed(2)}';
+  }
+}
+
 /// Platform fee rules aligned with backend `fees.js`.
 abstract final class PlatformFees {
   static const double minWalletSenderUsd = 2.0;
   static const double minWalletReceiverUsd = 2.0;
-  static const double minWalletTravelerUsd = 3.0;
 
-  /// Traveler platform fee — always $3 for Document and Object.
-  static const double travelerPlatformFeeAmountUsd = 3.0;
+  /// Traveler fee amount in presentment currency (Europe EUR / else USD).
+  static const double travelerFeeAmountMajor = 5.0;
+
+  /// @deprecated Use [travelerFeeForCountry] — kept for non-country call sites.
+  static const double minWalletTravelerUsd = travelerFeeAmountMajor;
+
+  /// @deprecated Use [travelerFeeForCountry].
+  static const double travelerPlatformFeeAmountUsd = travelerFeeAmountMajor;
+
   static const int maxTravelerRequestsPerDelivery = 2;
+
+  /// Europe ISO-3166 alpha-2 codes for traveler pricing (same list as backend).
+  static const Set<String> europeTravelerCountryCodes = {
+    'AL', 'AD', 'AT', 'BY', 'BE', 'BA', 'BG', 'HR', 'CZ', 'DK', 'EE', 'FI',
+    'FR', 'DE', 'GR', 'HU', 'IS', 'IE', 'IT', 'LV', 'LI', 'LT', 'LU', 'MT',
+    'MD', 'MC', 'ME', 'NL', 'MK', 'NO', 'PL', 'PT', 'RO', 'RU', 'SM', 'RS',
+    'SK', 'SI', 'ES', 'SE', 'CH', 'UA', 'VA',
+  };
 
   static String get travelerRequestLimitMessage =>
       'You can request at most $maxTravelerRequestsPerDelivery travelers for this parcel.';
+
+  static bool isEuropeTravelerCountry(String? countryCode) {
+    final code = (countryCode ?? '').trim().toUpperCase();
+    return code.length == 2 && europeTravelerCountryCodes.contains(code);
+  }
+
+  static TravelerFeePresentment travelerFeeForCountry(String? countryCode) {
+    final europe = isEuropeTravelerCountry(countryCode);
+    return TravelerFeePresentment(
+      amountMajor: travelerFeeAmountMajor,
+      currencyCode: europe ? 'EUR' : 'USD',
+      isEurope: europe,
+    );
+  }
 
   static bool isDocumentCategory(String? category) =>
       (category ?? '').trim().toLowerCase() == 'documents';
@@ -62,14 +112,16 @@ abstract final class PlatformFees {
     return 2.0;
   }
 
-  /// Traveler platform fee — charged at sender Pay Now (wallet first, then card).
-  /// Always $3 for Document and Object.
+  /// Traveler platform fee display amount — prefer [travelerFeeForCountry].
   static double travelerPlatformFeeUsd(String category) =>
       travelerPlatformFeeAmountUsd;
 
-  static String travelerPlatformFeeLabel({required String category}) {
-    final fee = travelerPlatformFeeUsd(category);
-    return '${AppCurrencies.active.formatMajor(fee)} (charged at Pay Now)';
+  static String travelerPlatformFeeLabel({
+    required String category,
+    String? countryCode,
+  }) {
+    final fee = travelerFeeForCountry(countryCode);
+    return '${fee.label} (charged at Pay Now)';
   }
 
   /// Generic $2 reserve to post. Must not return senderPlatformFeeUsd ($2/$3).

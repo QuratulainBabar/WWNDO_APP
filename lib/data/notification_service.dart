@@ -99,6 +99,12 @@ abstract final class NotificationService {
     version.value++;
   }
 
+  static void clearAll(WalletRole role) {
+    seedDemoInbox();
+    _inbox[role] = [];
+    version.value++;
+  }
+
   static void notifyPasswordResetOtp({
     required String maskedContact,
   }) {

@@ -21,6 +21,8 @@ class AuthUser {
     this.phoneVerified = false,
     this.role,
     this.avatarUrl,
+    this.pendingAvatarUrl,
+    this.avatarReviewStatus = 'none',
   });
 
   final String id;
@@ -46,8 +48,24 @@ class AuthUser {
   /// App role: sender | traveler | receiver
   final String? role;
 
-  /// Public profile photo URL from `/auth/profile/avatar`.
+  /// Public (approved) profile photo URL from `/auth/profile/avatar`.
   final String? avatarUrl;
+
+  /// Submitted profile photo awaiting Admin approval.
+  final String? pendingAvatarUrl;
+
+  /// none | pending | approved | rejected
+  final String avatarReviewStatus;
+
+  bool get hasPendingAvatar =>
+      avatarReviewStatus.toLowerCase() == 'pending' ||
+      (pendingAvatarUrl ?? '').trim().isNotEmpty;
+
+  bool get isAvatarApproved =>
+      avatarReviewStatus.toLowerCase() == 'approved';
+
+  bool get isAvatarRejected =>
+      avatarReviewStatus.toLowerCase() == 'rejected';
 
   /// Section I — both email and phone verified and linked.
   bool get isFullyCrossVerified => emailVerified && phoneVerified;
@@ -92,6 +110,14 @@ class AuthUser {
       avatarUrl: (json['avatarUrl'] as String?)?.trim().isNotEmpty == true
           ? (json['avatarUrl'] as String).trim()
           : null,
+      pendingAvatarUrl:
+          (json['pendingAvatarUrl'] as String?)?.trim().isNotEmpty == true
+              ? (json['pendingAvatarUrl'] as String).trim()
+              : null,
+      avatarReviewStatus:
+          (json['avatarReviewStatus'] as String?)?.trim().isNotEmpty == true
+              ? (json['avatarReviewStatus'] as String).trim().toLowerCase()
+              : 'none',
     );
   }
 
@@ -115,6 +141,8 @@ class AuthUser {
         'phoneVerified': phoneVerified,
         'role': role,
         'avatarUrl': avatarUrl,
+        'pendingAvatarUrl': pendingAvatarUrl,
+        'avatarReviewStatus': avatarReviewStatus,
       };
 
   UserProfile toUserProfile() {
@@ -147,8 +175,11 @@ class AuthUser {
     String? accountStatus,
     String? role,
     String? avatarUrl,
+    String? pendingAvatarUrl,
+    String? avatarReviewStatus,
     bool clearRole = false,
     bool clearAvatarUrl = false,
+    bool clearPendingAvatarUrl = false,
   }) {
     final nextEmailVerified = emailVerified ?? this.emailVerified;
     final nextPhoneVerified = phoneVerified ?? this.phoneVerified;
@@ -173,6 +204,10 @@ class AuthUser {
       phoneVerified: nextPhoneVerified,
       role: clearRole ? null : (role ?? this.role),
       avatarUrl: clearAvatarUrl ? null : (avatarUrl ?? this.avatarUrl),
+      pendingAvatarUrl: clearPendingAvatarUrl
+          ? null
+          : (pendingAvatarUrl ?? this.pendingAvatarUrl),
+      avatarReviewStatus: avatarReviewStatus ?? this.avatarReviewStatus,
     );
   }
 }

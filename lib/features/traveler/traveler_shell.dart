@@ -12,6 +12,7 @@ import '../../core/widgets/bottom_nav_label.dart';
 import '../../data/models/wallet_role.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_realtime_provider.dart';
+import '../../providers/currency_provider.dart';
 import '../../providers/notification_realtime_provider.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -36,6 +37,7 @@ class _TravelerShellState extends State<TravelerShell>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _applyTravelerCurrencyDisplay();
       _startRealtime();
       _refreshUnread();
     });
@@ -61,9 +63,17 @@ class _TravelerShellState extends State<TravelerShell>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _applyTravelerCurrencyDisplay();
       _startRealtime();
       _refreshUnread();
     }
+  }
+
+  void _applyTravelerCurrencyDisplay() {
+    final countryCode = context.read<AuthProvider>().user?.countryCode;
+    unawaited(
+      context.read<CurrencyProvider>().applyTravelerCountryDisplay(countryCode),
+    );
   }
 
   void _startRealtime() {

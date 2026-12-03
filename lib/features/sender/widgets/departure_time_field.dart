@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -5,7 +7,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_labeled_field.dart';
 import '../../../l10n/app_localizations.dart';
 
-/// Time picker for Post Trip departure time.
+/// Time picker for Post Trip departure time (hour + AM/PM only).
 class DepartureTimeField extends StatelessWidget {
   const DepartureTimeField({
     super.key,
@@ -96,39 +98,23 @@ class _DepartureTimePickerSheet extends StatefulWidget {
 }
 
 class _DepartureTimePickerSheetState extends State<_DepartureTimePickerSheet> {
-  static const _itemExtent = 48.0;
-  static const _visibleItems = 5;
-  static const _minuteCount = 60;
-
   late int _hour12;
-  late int _minute;
   late bool _isAm;
-  late final FixedExtentScrollController _hourController;
-  late final FixedExtentScrollController _minuteController;
 
   @override
   void initState() {
     super.initState();
     final initial = widget.initialTime;
-    _hour12 = initial.hourOfPeriod;
-    _minute = initial.minute.clamp(0, _minuteCount - 1);
+    _hour12 = initial.hourOfPeriod == 0 ? 12 : initial.hourOfPeriod;
     _isAm = initial.period == DayPeriod.am;
-    _hourController = FixedExtentScrollController(initialItem: _hour12 - 1);
-    _minuteController = FixedExtentScrollController(initialItem: _minute);
-  }
-
-  @override
-  void dispose() {
-    _hourController.dispose();
-    _minuteController.dispose();
-    super.dispose();
   }
 
   TimeOfDay get _selectedTime {
     final hour24 = _isAm
         ? (_hour12 == 12 ? 0 : _hour12)
         : (_hour12 == 12 ? 12 : _hour12 + 12);
-    return TimeOfDay(hour: hour24, minute: _minute);
+    // Hour-only picker — minutes are always on the hour.
+    return TimeOfDay(hour: hour24, minute: 0);
   }
 
   @override
@@ -145,7 +131,7 @@ class _DepartureTimePickerSheetState extends State<_DepartureTimePickerSheet> {
       padding: EdgeInsets.fromLTRB(20, 10, 20, 16 + bottomInset),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(
             child: Container(
@@ -160,53 +146,31 @@ class _DepartureTimePickerSheetState extends State<_DepartureTimePickerSheet> {
           const SizedBox(height: 18),
           Text(
             l10n.selectDepartureTimeTitle,
+            textAlign: TextAlign.center,
             style: typo.headerTitle.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: _itemExtent * _visibleItems,
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: _PickerColumn(
-                    controller: _hourController,
-                    itemCount: 12,
-                    itemExtent: _itemExtent,
-                    selectedIndex: _hour12 - 1,
-                    labelOf: (i) => (i + 1).toString().padLeft(2, '0'),
-                    onSelectedItemChanged: (i) {
-                      setState(() => _hour12 = i + 1);
-                    },
-                  ),
-                ),
-                _VerticalDivider(height: _itemExtent * _visibleItems),
-                Expanded(
-                  flex: 3,
-                  child: _PickerColumn(
-                    controller: _minuteController,
-                    itemCount: _minuteCount,
-                    itemExtent: _itemExtent,
-                    selectedIndex: _minute,
-                    labelOf: (i) => i.toString().padLeft(2, '0'),
-                    onSelectedItemChanged: (i) {
-                      setState(() => _minute = i);
-                    },
-                  ),
-                ),
-                _VerticalDivider(height: _itemExtent * _visibleItems),
-                Expanded(
-                  flex: 2,
-                  child: _AmPmColumn(
-                    isAm: _isAm,
-                    itemExtent: _itemExtent,
-                    onChanged: (isAm) => setState(() => _isAm = isAm),
-                  ),
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 24),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Center(
+                  child: _AnalogHourClock(
+                    selectedHour: _hour12,
+                    onHourSelected: (hour) {
+                      setState(() => _hour12 = hour);
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              _AmPmSelector(
+                isAm: _isAm,
+                onChanged: (isAm) => setState(() => _isAm = isAm),
+              ),
+            ],
+          ),
+          const SizedBox(height: 28),
           Row(
             children: [
               Expanded(
@@ -240,8 +204,7 @@ class _DepartureTimePickerSheetState extends State<_DepartureTimePickerSheet> {
                     color: AppColors.primary,
                     borderRadius: BorderRadius.circular(28),
                     child: InkWell(
-                      onTap: () =>
-                          Navigator.of(context).pop(_selectedTime),
+                      onTap: () => Navigator.of(context).pop(_selectedTime),
                       borderRadius: BorderRadius.circular(28),
                       child: Center(
                         child: Text(
@@ -264,123 +227,185 @@ class _DepartureTimePickerSheetState extends State<_DepartureTimePickerSheet> {
   }
 }
 
-class _VerticalDivider extends StatelessWidget {
-  const _VerticalDivider({required this.height});
-
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: height * 0.72,
-      margin: EdgeInsets.symmetric(vertical: height * 0.14),
-      color: AppColors.border,
-    );
-  }
-}
-
-class _PickerColumn extends StatelessWidget {
-  const _PickerColumn({
-    required this.controller,
-    required this.itemCount,
-    required this.itemExtent,
-    required this.labelOf,
-    required this.selectedIndex,
-    required this.onSelectedItemChanged,
+class _AnalogHourClock extends StatelessWidget {
+  const _AnalogHourClock({
+    required this.selectedHour,
+    required this.onHourSelected,
   });
 
-  final FixedExtentScrollController controller;
-  final int itemCount;
-  final double itemExtent;
-  final String Function(int index) labelOf;
-  final int selectedIndex;
-  final ValueChanged<int> onSelectedItemChanged;
+  final int selectedHour;
+  final ValueChanged<int> onHourSelected;
+
+  static const double _size = 220;
 
   @override
   Widget build(BuildContext context) {
-    final typo = context.typo;
-
-    return ListWheelScrollView.useDelegate(
-      controller: controller,
-      itemExtent: itemExtent,
-      physics: const FixedExtentScrollPhysics(),
-      perspective: 0.0001,
-      diameterRatio: 100,
-      offAxisFraction: 0,
-      onSelectedItemChanged: onSelectedItemChanged,
-      childDelegate: ListWheelChildBuilderDelegate(
-        childCount: itemCount,
-        builder: (context, index) {
-          final selected = index == selectedIndex;
-          return Center(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              width: 72,
-              height: itemExtent - 8,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: selected
-                    ? AppColors.primary.withValues(alpha: 0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                labelOf(index),
-                style: typo.h3.copyWith(
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected
-                      ? AppColors.primary
-                      : AppColors.textSecondary.withValues(alpha: 0.55),
-                ),
-              ),
-            ),
-          );
+    return SizedBox(
+      width: _size,
+      height: _size,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (details) {
+          final hour = _hourFromOffset(details.localPosition, _size);
+          if (hour != null) onHourSelected(hour);
         },
+        onPanUpdate: (details) {
+          final hour = _hourFromOffset(details.localPosition, _size);
+          if (hour != null) onHourSelected(hour);
+        },
+        child: CustomPaint(
+          size: const Size(_size, _size),
+          painter: _AnalogHourClockPainter(selectedHour: selectedHour),
+        ),
       ),
     );
   }
+
+  /// Maps a tap to hour 1–12. Returns null if too close to the center.
+  static int? _hourFromOffset(Offset local, double size) {
+    final center = Offset(size / 2, size / 2);
+    final dx = local.dx - center.dx;
+    final dy = local.dy - center.dy;
+    final distance = math.sqrt(dx * dx + dy * dy);
+    if (distance < size * 0.12) return null;
+
+    // 12 o'clock is straight up; angles increase clockwise.
+    var angle = math.atan2(dx, -dy);
+    if (angle < 0) angle += 2 * math.pi;
+    final hour = ((angle / (2 * math.pi)) * 12).round() % 12;
+    return hour == 0 ? 12 : hour;
+  }
 }
 
-class _AmPmColumn extends StatelessWidget {
-  const _AmPmColumn({
+class _AnalogHourClockPainter extends CustomPainter {
+  _AnalogHourClockPainter({required this.selectedHour});
+
+  final int selectedHour;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2;
+
+    // Clock face
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()..color = AppColors.primary.withValues(alpha: 0.06),
+    );
+
+    // Soft outer ring
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = AppColors.primary.withValues(alpha: 0.12)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+
+    final labelRadius = radius * 0.78;
+    final handLength = radius * 0.55;
+    final selectedRadius = radius * 0.14;
+
+    for (var hour = 1; hour <= 12; hour++) {
+      final angle = (hour % 12) * (2 * math.pi / 12) - math.pi / 2;
+      final labelCenter = Offset(
+        center.dx + labelRadius * math.cos(angle),
+        center.dy + labelRadius * math.sin(angle),
+      );
+      final selected = hour == selectedHour;
+
+      if (selected) {
+        canvas.drawCircle(
+          labelCenter,
+          selectedRadius,
+          Paint()..color = AppColors.primary,
+        );
+      }
+
+      final tp = TextPainter(
+        text: TextSpan(
+          text: '$hour',
+          style: TextStyle(
+            color: selected ? Colors.white : AppColors.textPrimary,
+            fontSize: selected ? 16 : 15,
+            fontWeight: FontWeight.w700,
+            height: 1,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(
+        canvas,
+        Offset(
+          labelCenter.dx - tp.width / 2,
+          labelCenter.dy - tp.height / 2,
+        ),
+      );
+    }
+
+    // Hour hand toward selected hour
+    final handAngle = (selectedHour % 12) * (2 * math.pi / 12) - math.pi / 2;
+    final handEnd = Offset(
+      center.dx + handLength * math.cos(handAngle),
+      center.dy + handLength * math.sin(handAngle),
+    );
+    canvas.drawLine(
+      center,
+      handEnd,
+      Paint()
+        ..color = AppColors.primary
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Center knobs
+    canvas.drawCircle(center, 5.5, Paint()..color = AppColors.primary);
+    canvas.drawCircle(center, 2.2, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AnalogHourClockPainter oldDelegate) {
+    return oldDelegate.selectedHour != selectedHour;
+  }
+}
+
+class _AmPmSelector extends StatelessWidget {
+  const _AmPmSelector({
     required this.isAm,
-    required this.itemExtent,
     required this.onChanged,
   });
 
   final bool isAm;
-  final double itemExtent;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _AmPmOption(
-              label: l10n.periodAm,
-              selected: isAm,
-              height: itemExtent - 8,
-              onTap: () => onChanged(true),
-            ),
-            const SizedBox(height: 4),
-            _AmPmOption(
-              label: l10n.periodPm,
-              selected: !isAm,
-              height: itemExtent - 8,
-              onTap: () => onChanged(false),
-            ),
-          ],
-        ),
+    return Container(
+      width: 64,
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _AmPmOption(
+            label: l10n.periodAm,
+            selected: isAm,
+            onTap: () => onChanged(true),
+          ),
+          Container(height: 1, color: AppColors.border),
+          _AmPmOption(
+            label: l10n.periodPm,
+            selected: !isAm,
+            onTap: () => onChanged(false),
+          ),
+        ],
       ),
     );
   }
@@ -390,13 +415,11 @@ class _AmPmOption extends StatelessWidget {
   const _AmPmOption({
     required this.label,
     required this.selected,
-    required this.height,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
-  final double height;
   final VoidCallback onTap;
 
   @override
@@ -404,29 +427,24 @@ class _AmPmOption extends StatelessWidget {
     final typo = context.typo;
 
     return Material(
-      color: Colors.transparent,
+      color: selected
+          ? AppColors.primary.withValues(alpha: 0.12)
+          : Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          width: 64,
-          height: height,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.primary.withValues(alpha: 0.12)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            label,
-            style: typo.body.copyWith(
-              fontSize: 16,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected
-                  ? AppColors.primary
-                  : AppColors.textSecondary.withValues(alpha: 0.55),
+        child: SizedBox(
+          height: 48,
+          width: double.infinity,
+          child: Center(
+            child: Text(
+              label,
+              style: typo.body.copyWith(
+                fontSize: 15,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected
+                    ? AppColors.primary
+                    : AppColors.textSecondary.withValues(alpha: 0.7),
+              ),
             ),
           ),
         ),

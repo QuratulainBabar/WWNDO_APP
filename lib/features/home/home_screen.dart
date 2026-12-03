@@ -23,6 +23,7 @@ import '../../core/auth/kyc_verification_guard.dart';
 import '../../core/auth/post_auth_navigation.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_realtime_provider.dart';
+import '../../providers/currency_provider.dart';
 import '../../providers/notification_realtime_provider.dart';
 import '../../providers/sender_deliveries_provider.dart';
 import '../../providers/wallet_provider.dart';
@@ -44,7 +45,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _ensureSenderChatRealtime();
+      if (!mounted) return;
+      // Sender shell: restore preferred currency (clear traveler €/$ override).
+      unawaited(context.read<CurrencyProvider>().clearTravelerCountryDisplay());
+      _ensureSenderChatRealtime();
     });
   }
 

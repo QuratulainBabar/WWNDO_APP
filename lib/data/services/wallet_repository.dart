@@ -234,6 +234,24 @@ class WalletRepository {
     );
   }
 
+  /// GET /api/v1/wallet/traveler-fee — server-resolved traveler fee by country.
+  Future<Map<String, dynamic>> fetchTravelerFee() async {
+    if (_isDemoMode) {
+      return {
+        'amountCents': 500,
+        'currency': 'USD',
+        'isEurope': false,
+        'usdCents': 500,
+        'minWalletUsdCents': 500,
+      };
+    }
+    final data = await _apiClient.get(
+      '/wallet/traveler-fee',
+      authenticated: true,
+    );
+    return Map<String, dynamic>.from(data);
+  }
+
   /// POST /api/v1/wallet/fx/quote — live Stripe FX conversion.
   ///
   /// [amountCents] is in [fromCurrency] minor units. Secret key stays on the

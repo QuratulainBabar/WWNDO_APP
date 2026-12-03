@@ -17,8 +17,6 @@ class WorldCountry {
 }
 
 abstract final class WorldCountries {
-  static const preferredIsos = ['FR', 'SN', 'US', 'GB', 'NG', 'AE', 'CA'];
-
   static const List<WorldCountry> all = [
     WorldCountry(iso: 'AF', name: 'Afghanistan'),
     WorldCountry(iso: 'AL', name: 'Albania'),
@@ -233,21 +231,11 @@ abstract final class WorldCountries {
     return all.any((c) => c.iso == upper);
   }
 
+  /// All countries in ascending A–Z order by name.
   static List<WorldCountry> ordered() {
-    final preferred = <WorldCountry>[];
-    final rest = <WorldCountry>[];
-    final seen = <String>{};
-
-    for (final iso in preferredIsos) {
-      final country = byIso(iso);
-      preferred.add(country);
-      seen.add(country.iso);
-    }
-    for (final country in all) {
-      if (seen.add(country.iso)) rest.add(country);
-    }
-    rest.sort((a, b) => a.name.compareTo(b.name));
-    return [...preferred, ...rest];
+    final countries = List<WorldCountry>.of(all);
+    countries.sort((a, b) => a.name.compareTo(b.name));
+    return countries;
   }
 
   static List<WorldCountry> search(String query) {

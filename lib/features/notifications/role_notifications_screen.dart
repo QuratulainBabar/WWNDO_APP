@@ -41,6 +41,7 @@ class _RoleNotificationsScreenState extends State<RoleNotificationsScreen>
     with WidgetsBindingObserver {
   bool _loading = true;
   bool _markingAll = false;
+  bool _clearingAll = false;
   String? _error;
   List<AppNotification> _apiNotifications = const [];
   String? _lastMatchedLocation;
@@ -197,7 +198,7 @@ class _RoleNotificationsScreenState extends State<RoleNotificationsScreen>
 
   Future<void> _markAllRead() async {
     final unread = _apiNotifications.where((n) => n.unread).toList();
-    if (unread.isEmpty || _markingAll) return;
+    if (unread.isEmpty || _markingAll || _clearingAll) return;
 
     setState(() {
       _markingAll = true;
@@ -212,6 +213,24 @@ class _RoleNotificationsScreenState extends State<RoleNotificationsScreen>
       if (mounted) await _load(silent: true);
     } finally {
       if (mounted) setState(() => _markingAll = false);
+    }
+  }
+
+  Future<void> _clearAll() async {
+    if (_apiNotifications.isEmpty || _clearingAll || _markingAll) return;
+
+    setState(() {
+      _clearingAll = true;
+      _apiNotifications = const [];
+    });
+    context.read<NotificationRealtimeProvider>().setUnreadCount(0);
+
+    try {
+      await _repo().clearAll(role: widget.role);
+    } catch (_) {
+      if (mounted) await _load(silent: true);
+    } finally {
+      if (mounted) setState(() => _clearingAll = false);
     }
   }
 
@@ -256,9 +275,11 @@ class _RoleNotificationsScreenState extends State<RoleNotificationsScreen>
                       _InboxHeader(
                         unreadCount: _unreadCount,
                         showTitle: widget.useBackLink,
-                        markingAll: _markingAll,
-                        onMarkAllRead:
-                            _unreadCount > 0 ? _markAllRead : null,
+                        busy: _markingAll || _clearingAll,
+                        canMarkAllRead: _unreadCount > 0,
+                        canClearAll: _apiNotifications.isNotEmpty,
+                        onMarkAllRead: _markAllRead,
+                        onClearAll: _clearAll,
                       ),
                       const SizedBox(height: 16),
                     ],
@@ -383,14 +404,20 @@ class _InboxHeader extends StatelessWidget {
   const _InboxHeader({
     required this.unreadCount,
     required this.showTitle,
-    required this.markingAll,
-    this.onMarkAllRead,
+    required this.busy,
+    required this.canMarkAllRead,
+    required this.canClearAll,
+    required this.onMarkAllRead,
+    required this.onClearAll,
   });
 
   final int unreadCount;
   final bool showTitle;
-  final bool markingAll;
-  final VoidCallback? onMarkAllRead;
+  final bool busy;
+  final bool canMarkAllRead;
+  final bool canClearAll;
+  final VoidCallback onMarkAllRead;
+  final VoidCallback onClearAll;
 
   @override
   Widget build(BuildContext context) {
@@ -398,7 +425,7 @@ class _InboxHeader extends StatelessWidget {
     final l10n = context.l10n;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -453,26 +480,90 @@ class _InboxHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (onMarkAllRead != null)
-            TextButton(
-              onPressed: markingAll ? null : onMarkAllRead,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              child: Text(
-                markingAll ? '…' : l10n.markAllReadShort,
-                style: typo.caption.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w700,
+          PopupMenuButton<_InboxMenuAction>(
+            enabled: !busy,
+            tooltip: context.tr('More'),
+            padding: EdgeInsets.zero,
+            offset: const Offset(0, 40),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            color: AppColors.surface,
+            elevation: 6,
+            icon: Icon(
+              Icons.more_vert_rounded,
+              color: busy
+                  ? AppColors.textDisabled
+                  : AppColors.textSecondary,
+            ),
+            onSelected: (action) {
+              switch (action) {
+                case _InboxMenuAction.markAllRead:
+                  onMarkAllRead();
+                case _InboxMenuAction.clearAll:
+                  onClearAll();
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: _InboxMenuAction.markAllRead,
+                enabled: canMarkAllRead,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.done_all_rounded,
+                      size: 20,
+                      color: canMarkAllRead
+                          ? AppColors.textPrimary
+                          : AppColors.textDisabled,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      l10n.markAllRead,
+                      style: typo.sm.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: canMarkAllRead
+                            ? AppColors.textPrimary
+                            : AppColors.textDisabled,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
+              PopupMenuItem(
+                value: _InboxMenuAction.clearAll,
+                enabled: canClearAll,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.delete_outline_rounded,
+                      size: 20,
+                      color: canClearAll
+                          ? AppColors.textPrimary
+                          : AppColors.textDisabled,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      l10n.clearAllNotifications,
+                      style: typo.sm.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: canClearAll
+                            ? AppColors.textPrimary
+                            : AppColors.textDisabled,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 }
+
+enum _InboxMenuAction { markAllRead, clearAll }
 
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel({required this.label, this.count});

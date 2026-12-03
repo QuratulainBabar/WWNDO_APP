@@ -8,10 +8,7 @@ import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_svg_icon.dart';
 import '../../core/widgets/back_link.dart';
 import '../../core/widgets/screen_body.dart';
-import '../../data/models/wallet_role.dart';
-import '../../data/platform_fees.dart';
 import '../../data/wallet_gate.dart';
-import '../../data/wallet_service.dart';
 import '../../l10n/app_localizations.dart';
 
 enum _TripType { cityToCity, countryToCountry }
@@ -30,15 +27,10 @@ class _TripTypeSelectionScreenState extends State<TripTypeSelectionScreen> {
     if (_selectedType == null) return;
     if (!KycVerificationGuard.ensureKycApproved(context)) return;
 
-    // Prefer cached balance so navigation is instant; only hit the network
-    // when the local wallet is short of the $3 trip minimum.
-    final cachedOk =
-        WalletService.availableUsd(WalletRole.traveler) >=
-        PlatformFees.minWalletTravelerUsd;
-    if (!cachedOk) {
-      if (!await WalletGate.ensureTravelerTripCreation(context)) return;
-      if (!mounted) return;
-    }
+    // Prefer cached balance for instant navigation; refresh gate when short.
+    // Traveler minimum is country-based (Europe €5 / non-Europe $5).
+    if (!await WalletGate.ensureTravelerTripCreation(context)) return;
+    if (!mounted) return;
 
     switch (_selectedType) {
       case _TripType.cityToCity:

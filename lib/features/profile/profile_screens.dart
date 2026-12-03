@@ -962,15 +962,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 24),
                 AppButton(
-                  label: l10n.deleteAccount,
-                  variant: AppButtonVariant.danger,
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                ),
-                const SizedBox(height: AppButton.stackGap),
-                AppButton(
                   label: l10n.keep,
                   variant: AppButtonVariant.ghost,
                   onPressed: () => Navigator.of(dialogContext).pop(false),
+                ),
+                const SizedBox(height: AppButton.stackGap),
+                AppButton(
+                  label: l10n.deleteAccount,
+                  variant: AppButtonVariant.danger,
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
                 ),
               ],
             ),

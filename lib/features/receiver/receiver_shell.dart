@@ -12,6 +12,7 @@ import '../../core/widgets/bottom_nav_label.dart';
 import '../../data/models/wallet_role.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_realtime_provider.dart';
+import '../../providers/currency_provider.dart';
 import '../../providers/notification_realtime_provider.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -36,6 +37,8 @@ class _ReceiverShellState extends State<ReceiverShell>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Receiver shell: restore preferred currency (clear traveler €/$ override).
+      unawaited(context.read<CurrencyProvider>().clearTravelerCountryDisplay());
       _startRealtime();
       _refreshUnread();
     });

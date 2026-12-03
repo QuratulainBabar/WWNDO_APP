@@ -30,12 +30,29 @@ class ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Always prefer the approved remote avatar so local/demo preview bytes
+    // never publish a pending Edit Profile photo as the live profile image.
     final authAvatarUrl = avatarUrl ??
         context.select<AuthProvider, String?>((a) => a.user?.avatarUrl);
 
     return ValueListenableBuilder<int>(
       valueListenable: ProfileDemoStore.version,
       builder: (context, _, __) {
+        final url = (authAvatarUrl ?? '').trim();
+        if (url.isNotEmpty) {
+          return ClipOval(
+            child: Image.network(
+              ApiConfig.resolveUploadUrl(url),
+              width: _dimension,
+              height: _dimension,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (_, __, ___) =>
+                  AppAvatar(initial: initial, size: size),
+            ),
+          );
+        }
+
         final bytes = ProfileDemoStore.photoBytesFor(role);
         if (bytes != null && bytes.isNotEmpty) {
           return ClipOval(
@@ -55,21 +72,6 @@ class ProfileAvatar extends StatelessWidget {
             width: _dimension,
             height: _dimension,
             clipOval: true,
-          );
-        }
-
-        final url = (authAvatarUrl ?? '').trim();
-        if (url.isNotEmpty) {
-          return ClipOval(
-            child: Image.network(
-              ApiConfig.resolveUploadUrl(url),
-              width: _dimension,
-              height: _dimension,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              errorBuilder: (_, __, ___) =>
-                  AppAvatar(initial: initial, size: size),
-            ),
           );
         }
 

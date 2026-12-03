@@ -71,11 +71,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
     if (!mounted) return;
 
-    // Cancel → continue with no profile photo (clear any existing selection).
-    if (result is ImageSourceSheetCancel) {
-      setState(() => _profilePhotoBytes = null);
-      return;
-    }
+    // Cancel closes the sheet without changing the current selection.
+    // Profile photo remains required for Sign Up.
+    if (result is ImageSourceSheetCancel) return;
     if (result is! ImageSource) return;
 
     try {
@@ -120,9 +118,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } catch (_) {}
 
     try {
-      await auth.uploadAvatarBytes(bytes);
+      // Signup first photo goes live; Edit Profile uploads stay pending.
+      await auth.uploadAvatarBytes(bytes, applyImmediately: true);
     } catch (_) {
-      // Non-fatal — account is already created; local preview still shows on Profile.
+      // Account already created; local preview still shows on Profile.
+      if (mounted) {
+        AppToast.error(
+          context,
+          context.tr('Could not upload profile photo. You can retry from Edit profile.'),
+        );
+      }
     }
   }
 
@@ -170,6 +175,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   String? _validateForm() {
+    if (_profilePhotoBytes == null || _profilePhotoBytes!.isEmpty) {
+      return 'Profile photo is required';
+    }
     if (_nameController.text.trim().isEmpty) {
       return 'Full name is required';
     }

@@ -273,19 +273,34 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Upload profile photo and refresh listeners so Profile avatars update.
-  Future<String?> uploadAvatarBytes(
+  /// Returns whether the photo is pending Support Team approval.
+  ///
+  /// [applyImmediately] is for signup only (first live photo). Edit Profile
+  /// must leave this false so the photo stays pending Admin approval.
+  Future<AvatarUploadResult> uploadAvatarBytes(
     List<int> bytes, {
     String filename = 'avatar.png',
+    bool applyImmediately = false,
   }) async {
-    final url = await _repository.uploadAvatarBytes(bytes, filename: filename);
+    final result = await _repository.uploadAvatarBytes(
+      bytes,
+      filename: filename,
+      applyImmediately: applyImmediately,
+    );
     notifyListeners();
-    return url;
+    return result;
   }
 
-  Future<String?> uploadAvatar(String filePath) async {
-    final url = await _repository.uploadAvatar(filePath);
+  Future<AvatarUploadResult> uploadAvatar(
+    String filePath, {
+    bool applyImmediately = false,
+  }) async {
+    final result = await _repository.uploadAvatar(
+      filePath,
+      applyImmediately: applyImmediately,
+    );
     notifyListeners();
-    return url;
+    return result;
   }
 
   /// Remove profile photo and refresh listeners so Profile avatars update.

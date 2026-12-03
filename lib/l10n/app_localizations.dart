@@ -850,6 +850,7 @@ class AppLocalizations {
   String get notifications => _t('notifications');
   String get noNotifications => _t('noNotifications');
   String get markAllRead => _t('markAllRead');
+  String get clearAllNotifications => _t('clearAllNotifications');
   String get paymentSummary => _t('paymentSummary');
   String get paymentMethod => _t('paymentMethod');
   String get payFromWallet => _t('payFromWallet');

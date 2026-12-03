@@ -136,6 +136,7 @@ const Map<String, String> _en = {
   'notifications': 'Notifications',
   'noNotifications': 'No notifications yet',
   'markAllRead': 'Mark all as read',
+  'clearAllNotifications': 'Clear all notifications',
   'paymentSummary': 'Payment Summary',
   'paymentMethod': 'Payment method',
   'payFromWallet': 'Pay from wallet',
@@ -243,6 +244,23 @@ const Map<String, String> _en = {
   'passwordMinLength': 'Password must be at least 8 characters',
   'tapToChangePhoto': 'Tap to change photo',
   'addProfilePhoto': 'Add profile photo',
+  'profilePhotoRequired': 'Profile photo is required',
+  'profilePhotoPendingApproval': 'New photo under review',
+  'profilePhotoPendingBadge': 'Pending Approval',
+  'profilePhotoApprovedBadge': 'Approved',
+  'profilePhotoApprovedHint': 'New photo is now active',
+  'profilePhotoRejectedBadge': 'Rejected',
+  'profilePhotoRejectedHint': 'Please upload another photo',
+  'profilePhotoSubmittedForApproval':
+      'Profile photo submitted for approval. Your current photo will remain visible until approved.',
+  'profilePhotoUploadFailed':
+      'Could not submit profile photo for approval. Please try again.',
+  'profilePhotoRemoveFailed':
+      'Could not remove profile photo. Please try again.',
+  'profilePhotoUploadFailedRetry':
+      'Could not upload profile photo. You can retry from Edit profile.',
+  'profileUpdatedSuccessfully': 'Profile updated successfully',
+  'accountNoLongerExists': 'This account no longer exists.',
   'creatingAccount': 'Creating account…',
   'createAccountArrow': 'Create account →',
   'registerSubtitle': 'Join WWNGO to send, carry, or receive parcels',

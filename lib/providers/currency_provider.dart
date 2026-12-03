@@ -7,6 +7,7 @@ import '../core/config/demo_mode.dart';
 import '../core/currency/app_currency.dart';
 import '../core/currency/fx_rate_service.dart';
 import '../data/models/fx_quote.dart';
+import '../data/platform_fees.dart';
 import '../data/services/wallet_repository.dart';
 
 /// Persists the user's preferred currency and keeps a live Stripe FX rate
@@ -15,6 +16,9 @@ class CurrencyProvider extends ChangeNotifier {
   static const _prefsKey = 'preferred_currency_code';
 
   AppCurrency _currency = AppCurrency.usd;
+  /// Traveler-only session override from signup country (Europe → EUR, else USD).
+  /// Cleared when entering Sender/Receiver shells so those roles keep preference.
+  AppCurrency? _travelerSessionOverride;
   bool _loaded = false;
   bool _fxLoading = false;
   String? _fxError;
@@ -22,16 +26,17 @@ class CurrencyProvider extends ChangeNotifier {
   WalletRepository? _walletRepository;
   DemoModeProvider? _demoMode;
 
-  AppCurrency get currency => _currency;
-  String get code => _currency.code;
-  String get symbol => _currency.symbol;
-  String get stripeCode => _currency.stripeCode;
+  AppCurrency get currency => _travelerSessionOverride ?? _currency;
+  String get code => currency.code;
+  String get symbol => currency.symbol;
+  String get stripeCode => currency.stripeCode;
   bool get loaded => _loaded;
   bool get fxLoading => _fxLoading;
   String? get fxError => _fxError;
   double get usdToDisplayRate => FxRateService.usdToDisplayRate;
   bool get fxReady => FxRateService.ready;
   List<AppCurrency> get supported => AppCurrency.supported;
+  bool get hasTravelerSessionOverride => _travelerSessionOverride != null;
 
   /// Wire API access after [AuthRepository] / wallet repo exist.
   void attachFxSource({
@@ -46,8 +51,8 @@ class CurrencyProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_prefsKey);
     _currency = AppCurrency.fromCode(saved);
-    AppCurrencies.bind(_currency);
-    if (_currency.code == 'USD') {
+    AppCurrencies.bind(currency);
+    if (currency.code == 'USD') {
       FxRateService.resetToUsd();
     }
     _loaded = true;
@@ -55,12 +60,13 @@ class CurrencyProvider extends ChangeNotifier {
   }
 
   Future<void> setCurrency(AppCurrency value) async {
-    if (_currency == value) {
+    if (_currency == value && _travelerSessionOverride == null) {
       await refreshFxRate(force: true);
       return;
     }
     _currency = value;
-    AppCurrencies.bind(value);
+    // Traveler session override (if any) still wins for display until cleared.
+    AppCurrencies.bind(currency);
     // Optimistic UI: bind currency immediately, then load live rate.
     notifyListeners();
     await refreshFxRate(force: true);
@@ -71,9 +77,34 @@ class CurrencyProvider extends ChangeNotifier {
   Future<void> setCurrencyCode(String code) =>
       setCurrency(AppCurrency.fromCode(code));
 
-  /// Refresh Stripe FX quote for USD → active currency.
+  /// Traveler shell: force € for Europe signup country, $ otherwise.
+  Future<void> applyTravelerCountryDisplay(String? countryCode) async {
+    final next = PlatformFees.isEuropeTravelerCountry(countryCode)
+        ? AppCurrency.eur
+        : AppCurrency.usd;
+    if (_travelerSessionOverride == next) {
+      AppCurrencies.bind(next);
+      await refreshFxRate(force: false);
+      return;
+    }
+    _travelerSessionOverride = next;
+    AppCurrencies.bind(next);
+    notifyListeners();
+    await refreshFxRate(force: true);
+  }
+
+  /// Sender/Receiver shells: restore Settings preferred currency.
+  Future<void> clearTravelerCountryDisplay() async {
+    if (_travelerSessionOverride == null) return;
+    _travelerSessionOverride = null;
+    AppCurrencies.bind(_currency);
+    notifyListeners();
+    await refreshFxRate(force: true);
+  }
+
+  /// Refresh Stripe FX quote for USD → active (override or preferred) currency.
   Future<void> refreshFxRate({bool force = false}) async {
-    final to = _currency.code.toUpperCase();
+    final to = currency.code.toUpperCase();
     if (to == 'USD') {
       FxRateService.resetToUsd();
       _fxError = null;
@@ -177,11 +208,11 @@ class CurrencyProvider extends ChangeNotifier {
 
   String formatMajor(num usdMajor) => FxRateService.formatUsdMajor(usdMajor);
 
-  String fieldLabel(String base) => _currency.fieldLabel(base);
+  String fieldLabel(String base) => currency.fieldLabel(base);
 
   /// Parse a user-entered major amount in the active currency → minor units.
   int parseMajorToMinor(String text) {
     final major = double.tryParse(text.trim()) ?? 0;
-    return _currency.toMinorUnits(major);
+    return currency.toMinorUnits(major);
   }
 }

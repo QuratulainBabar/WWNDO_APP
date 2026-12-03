@@ -167,6 +167,11 @@ class WalletProvider extends ChangeNotifier {
     );
   }
 
+  /// Server-resolved traveler fee (Europe EUR / non-Europe USD).
+  Future<Map<String, dynamic>> fetchTravelerFee() {
+    return _walletRepository.fetchTravelerFee();
+  }
+
   Future<void> topUp({
     required WalletRole role,
     required int amountCents,

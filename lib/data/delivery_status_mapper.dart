@@ -21,6 +21,8 @@ abstract final class DeliveryStatusMapper {
         return ShipmentStatus.inTransit;
       case 'delivered':
         return ShipmentStatus.delivered;
+      case 'handoff_refused':
+        return ShipmentStatus.handoffRefused;
       case 'disputed':
         return ShipmentStatus.disputed;
       default:

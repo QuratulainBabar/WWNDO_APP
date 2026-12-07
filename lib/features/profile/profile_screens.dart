@@ -1234,12 +1234,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ]),
             _sectionLabel(context.tr('Account')),
             AppButton(
-              label: l10n.logout,
-              variant: AppButtonVariant.danger,
-              onPressed: () => logoutToLoginScreen(context),
-            ),
-            const SizedBox(height: 12),
-            AppButton(
               label: _deleteBusy
                   ? context.tr('Deleting...')
                   : context.tr('Delete account'),

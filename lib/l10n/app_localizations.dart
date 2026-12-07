@@ -1,4 +1,4 @@
-﻿import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
@@ -1790,6 +1790,7 @@ class AppLocalizations {
       _t('counterOfferReservedPaymentIncomplete');
   String get paidLabel => _t('paidLabel');
   String get completePayment => _t('completePayment');
+  String get retryPayment => _t('retryPayment');
   String get counterOfferRejectedBadge => _t('counterOfferRejectedBadge');
   String get offerAcceptedBadge => _t('offerAcceptedBadge');
   String get offerRejectedBadge => _t('offerRejectedBadge');

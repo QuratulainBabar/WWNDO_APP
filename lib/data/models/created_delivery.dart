@@ -401,6 +401,9 @@ class CreatedDelivery {
     this.receiverAvatarUrl,
     this.receiverAcceptedAt,
     this.disputed = false,
+    this.handoffRefusedAt,
+    this.handoffRefusalReason,
+    this.handoffRefusalNote,
   });
 
   final String id;
@@ -450,9 +453,34 @@ class CreatedDelivery {
   final String? receiverAvatarUrl;
   final String? receiverAcceptedAt;
   final bool disputed;
+  final String? handoffRefusedAt;
+  final String? handoffRefusalReason;
+  final String? handoffRefusalNote;
 
   bool get isReceiverAccepted =>
       receiverAcceptedAt != null && receiverAcceptedAt!.trim().isNotEmpty;
+
+  bool get isHandoffRefused =>
+      status?.trim().toLowerCase() == 'handoff_refused' ||
+      (handoffRefusedAt?.trim().isNotEmpty ?? false);
+
+  String? get handoffRefusalDisplayReason {
+    final code = handoffRefusalReason?.trim().toLowerCase();
+    final label = switch (code) {
+      'damaged_parcel' => 'Damaged Parcel',
+      'wrong_item' => 'Wrong Item / Parcel',
+      'other' => 'Other Reason',
+      _ => handoffRefusalReason?.trim().isNotEmpty == true
+          ? handoffRefusalReason!.trim()
+          : null,
+    };
+    final note = handoffRefusalNote?.trim();
+    if (label == null || label.isEmpty) {
+      return (note != null && note.isNotEmpty) ? note : null;
+    }
+    if (note == null || note.isEmpty) return label;
+    return '$label — $note';
+  }
 
   String get displayId => publicId.isNotEmpty ? publicId : id;
 
@@ -580,6 +608,9 @@ class CreatedDelivery {
       receiverAvatarUrl: json['receiverAvatarUrl']?.toString(),
       receiverAcceptedAt: json['receiverAcceptedAt']?.toString(),
       disputed: json['disputed'] == true || json['status'] == 'disputed',
+      handoffRefusedAt: json['handoffRefusedAt']?.toString(),
+      handoffRefusalReason: json['handoffRefusalReason']?.toString(),
+      handoffRefusalNote: json['handoffRefusalNote']?.toString(),
     );
   }
 }

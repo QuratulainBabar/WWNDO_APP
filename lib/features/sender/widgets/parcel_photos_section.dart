@@ -12,6 +12,7 @@ import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/captured_image_preview.dart';
 import '../../../core/widgets/image_source_sheet.dart';
 import '../../../l10n/app_localizations.dart';
+import 'parcel_photo_guidelines_dialog.dart';
 
 class ParcelPhotosSection extends StatefulWidget {
   const ParcelPhotosSection({
@@ -45,6 +46,10 @@ class _ParcelPhotosSectionState extends State<ParcelPhotosSection> {
     if (remaining <= 0) return;
 
     FocusScope.of(context).unfocus();
+
+    final continued = await showParcelPhotoGuidelinesDialog(context);
+    if (!mounted || !continued) return;
+
     final result = await PlatformUi.showAppBottomSheet<Object>(
       context,
       child: ImageSourceSheet(

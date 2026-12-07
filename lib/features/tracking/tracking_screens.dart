@@ -397,13 +397,21 @@ class _ShipmentDetailScreenState extends State<ShipmentDetailScreen> {
           )
         : null;
     final isDisputed = snap.disputed;
+    final isHandoffRefused =
+        status == ShipmentStatus.handoffRefused || snap.delivery.isHandoffRefused;
     final cp1Confirmed = snap.cp1Confirmed;
     final cp2Confirmed = snap.cp2Confirmed;
     // Traveler marks In Transit after NFC CP1 matching sets Collected.
     final canMarkInTransit =
-        status == ShipmentStatus.collected && cp1Confirmed && !cp2Confirmed;
+        status == ShipmentStatus.collected &&
+        cp1Confirmed &&
+        !cp2Confirmed &&
+        !isHandoffRefused;
     final showStatusUpdate =
-        widget.isTravelerView && !isDisputed && canMarkInTransit;
+        widget.isTravelerView &&
+        !isDisputed &&
+        !isHandoffRefused &&
+        canMarkInTransit;
     final statusOptions = _statusOptionsFor(status);
     final selectedStatus = _selectedOptionFor(status);
     return Scaffold(
@@ -648,17 +656,63 @@ class _ShipmentDetailScreenState extends State<ShipmentDetailScreen> {
                   child: _NfcCheckpoint1Section(
                     shipmentId: shipment.id,
                     isTravelerView: widget.isTravelerView,
+                    otpPending: _cp1OtpPending(),
                   ),
                 ),
               ],
-              // Traveler CP2 / transit NFC only after CP1 is done.
-              if (widget.isTravelerView && cp1Confirmed && !isDisputed) ...[
+              // Traveler CP2 only after collection OTP completed (Collected/In Transit).
+              if (widget.isTravelerView &&
+                  cp1Confirmed &&
+                  !isDisputed &&
+                  !isHandoffRefused &&
+                  (status == ShipmentStatus.collected ||
+                      status == ShipmentStatus.inTransit ||
+                      status == ShipmentStatus.delivered)) ...[
                 const SizedBox(height: 24),
                 AppCard(
                   margin: EdgeInsets.zero,
                   child: _TravelerNfcDeliverySection(
                     status: status,
                     shipmentId: shipment.id,
+                    otpPending:
+                        cp2Confirmed && status != ShipmentStatus.delivered,
+                  ),
+                ),
+              ],
+              if (isHandoffRefused) ...[
+                const SizedBox(height: 24),
+                AppCard(
+                  margin: EdgeInsets.zero,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.block,
+                            color: AppColors.danger,
+                            size: 22,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              context.tr('Handoff Refused'),
+                              style: typo.h3.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.danger,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (snap.delivery.handoffRefusalDisplayReason != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          '${context.tr('Reason')}: ${snap.delivery.handoffRefusalDisplayReason}',
+                          style: typo.sm.copyWith(height: 1.4),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],
@@ -676,12 +730,22 @@ class _ShipmentDetailScreenState extends State<ShipmentDetailScreen> {
     final snap = _snapshot;
     if (snap == null) return false;
     if (snap.disputed) return false;
+    final status = DeliveryStatusMapper.toShipmentStatus(snap.status);
+    final preCollected = status == ShipmentStatus.bidAccepted ||
+        status == ShipmentStatus.photosUploaded;
+    // NFC matched but Handover OTP not finished yet — let users resume OTP.
+    if (snap.cp1Confirmed && preCollected) return true;
     if (snap.cp1Confirmed) return false;
     // After escrow booking until CP1 is confirmed (sender + traveler detail).
+    return preCollected || status == ShipmentStatus.collected;
+  }
+
+  bool _cp1OtpPending() {
+    final snap = _snapshot;
+    if (snap == null || !snap.cp1Confirmed) return false;
     final status = DeliveryStatusMapper.toShipmentStatus(snap.status);
     return status == ShipmentStatus.bidAccepted ||
-        status == ShipmentStatus.photosUploaded ||
-        status == ShipmentStatus.collected;
+        status == ShipmentStatus.photosUploaded;
   }
 
   List<Widget> _buildActions(
@@ -979,10 +1043,12 @@ class _NfcCheckpoint1Section extends StatelessWidget {
   const _NfcCheckpoint1Section({
     required this.shipmentId,
     required this.isTravelerView,
+    this.otpPending = false,
   });
 
   final String shipmentId;
   final bool isTravelerView;
+  final bool otpPending;
 
   @override
   Widget build(BuildContext context) {
@@ -1005,18 +1071,24 @@ class _NfcCheckpoint1Section extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          isTravelerView
-              ? context.l10n.nfcCheckpoint1TravelerBody
-              : context.l10n.nfcCheckpoint1SenderBody,
+          otpPending
+              ? context.tr(
+                  'NFC matched. Enter the handover OTP on both phones to mark Collected.',
+                )
+              : isTravelerView
+                  ? context.l10n.nfcCheckpoint1TravelerBody
+                  : context.l10n.nfcCheckpoint1SenderBody,
           style: typo.sm.copyWith(height: 1.5),
         ),
         const SizedBox(height: 16),
         AppButton(
-          label: isTravelerView
-              ? context.l10n.startNfcWithSender
-              : context.l10n.startNfcWithTraveler,
+          label: otpPending
+              ? context.tr('Continue OTP verification')
+              : isTravelerView
+                  ? context.l10n.startNfcWithSender
+                  : context.l10n.startNfcWithTraveler,
           onPressed: () => context.push(
-            '/nfc-confirm',
+            otpPending ? '/nfc-handover-otp' : '/nfc-confirm',
             extra: {
               'shipmentId': shipmentId,
               'isTraveler': isTravelerView,
@@ -1033,10 +1105,12 @@ class _TravelerNfcDeliverySection extends StatelessWidget {
   const _TravelerNfcDeliverySection({
     required this.status,
     required this.shipmentId,
+    this.otpPending = false,
   });
 
   final ShipmentStatus status;
   final String shipmentId;
+  final bool otpPending;
 
   @override
   Widget build(BuildContext context) {
@@ -1072,14 +1146,20 @@ class _TravelerNfcDeliverySection extends StatelessWidget {
           AppBadge.success(context.l10n.nfcTravelerReceiverConfirmed),
         ] else ...[
           Text(
-            context.l10n.nfcMeetReceiverHint,
+            otpPending
+                ? context.tr(
+                    'NFC matched. Enter the handover OTP on both phones to mark Delivered.',
+                  )
+                : context.l10n.nfcMeetReceiverHint,
             style: typo.sm.copyWith(height: 1.5),
           ),
           const SizedBox(height: 16),
           AppButton(
-            label: context.l10n.startNfcWithReceiver,
+            label: otpPending
+                ? context.tr('Continue OTP verification')
+                : context.l10n.startNfcWithReceiver,
             onPressed: () => context.push(
-              '/nfc-confirm',
+              otpPending ? '/nfc-handover-otp' : '/nfc-confirm',
               extra: {
                 'shipmentId': shipmentId,
                 'isTraveler': true,
@@ -1149,6 +1229,9 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
     appNavigateBackFromContext(context, fallback: fallback);
   }
 
+  /// Dev/web-only bypass. Production never invents an NFC tap.
+  bool get _devSimulateAllowed => kDebugMode || kIsWeb;
+
   Future<void> _startNfc({bool forceSimulate = false}) async {
     if (_confirmed || _cancelled) return;
     // While a real NFC session is open, only force-simulate may interrupt it.
@@ -1158,8 +1241,7 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
       await NfcHandoffService.stop();
     }
 
-    final useSimulate =
-        forceSimulate || kIsWeb || !(await NfcHandoffService.isAvailable());
+    final useSimulate = forceSimulate && _devSimulateAllowed;
 
     setState(() {
       _listening = true;
@@ -1169,14 +1251,18 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
     });
 
     try {
-      final deviceId = useSimulate
-          ? 'sim-${DateTime.now().millisecondsSinceEpoch}'
-          : await NfcHandoffService.waitForTap(
-              allowSimulate: true,
-              onStatus: (s) {
-                if (mounted) setState(() => _status = s);
-              },
-            );
+      final String deviceId;
+      if (useSimulate) {
+        deviceId = 'sim-${DateTime.now().millisecondsSinceEpoch}';
+      } else {
+        // Genuine NFC discovery only — no timeout/unavailable silent fallback.
+        deviceId = await NfcHandoffService.waitForTap(
+          allowSimulate: false,
+          onStatus: (s) {
+            if (mounted) setState(() => _status = s);
+          },
+        );
+      }
       if (_cancelled || !mounted) return;
       await _complete(deviceId: deviceId);
     } catch (e) {
@@ -1217,44 +1303,51 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
       final confirmedAt = row?['confirmedAt'] ?? row?['confirmed_at'];
       if (confirmedAt == null) return;
 
+      // Wait until handover OTP exists so THIS device also gets the display code.
+      // NFC confirmed_at is written before OTP insert — racing GET returns empty dashes.
+      Map<String, dynamic>? otpSession;
+      try {
+        otpSession = await repo.getHandoverOtp(
+          deliveryId: shipmentId,
+          handoverType: _isCheckpoint2 ? 'delivery' : 'collection',
+        );
+      } catch (_) {
+        // OTP not ready yet — keep polling.
+        return;
+      }
+      final code = otpSession['otpCode']?.toString() ?? '';
+      if (code.length != 6) return;
+
       _peerPollTimer?.cancel();
       if (!mounted || _cancelled) return;
       _confirmed = true;
-      await _goToSuccess(shipmentId);
+      await _goToSuccess(shipmentId, otpSession: otpSession);
     } catch (_) {
       // Keep polling; transient network errors are fine.
     }
   }
 
-  Future<void> _goToSuccess(String shipmentId) async {
+  Future<void> _goToSuccess(
+    String shipmentId, {
+    Map<String, dynamic>? otpSession,
+  }) async {
     if (!mounted) return;
-    if (_isCheckpoint2) {
-      await WalletGate.refreshRoles(context, [
-        WalletRole.sender,
-        WalletRole.traveler,
-        WalletRole.receiver,
-      ]);
-      if (!mounted) return;
-      if (widget.isTraveler) {
-        context.pushReplacement(
-          '/traveler-nfc-success',
-          extra: {'shipmentId': shipmentId, 'waitingForPeer': false},
-        );
-      } else {
-        context.pushReplacement(
-          '/receiver-nfc-success',
-          extra: {'shipmentId': shipmentId, 'waitingForPeer': false},
-        );
-      }
-      return;
+    // After mutual NFC match, both parties must complete Handover OTP
+    // before Collected / Delivered status advances.
+    final code = otpSession?['otpCode']?.toString();
+    DateTime? expiresAt;
+    final expiresRaw = otpSession?['expiresAt'];
+    if (expiresRaw != null) {
+      expiresAt = DateTime.tryParse(expiresRaw.toString())?.toLocal();
     }
-
     context.pushReplacement(
-      '/nfc-confirm/success',
+      '/nfc-handover-otp',
       extra: {
         'shipmentId': shipmentId,
+        'checkpoint': _isCheckpoint2 ? 2 : 1,
         'isTraveler': widget.isTraveler,
-        'waitingForPeer': false,
+        if (code != null && code.isNotEmpty) 'otpCode': code,
+        if (expiresAt != null) 'expiresAt': expiresAt.toIso8601String(),
       },
     );
   }
@@ -1326,6 +1419,13 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
         _startPeerPoll(shipmentId);
         return;
       }
+
+      final otpSession = result['otpSession'] is Map
+          ? Map<String, dynamic>.from(result['otpSession'] as Map)
+          : null;
+      if (!mounted) return;
+      await _goToSuccess(shipmentId, otpSession: otpSession);
+      return;
     } on ApiException catch (e) {
       if (e.code == 'NFC_PENDING_PEER') {
         if (mounted) {
@@ -1356,9 +1456,6 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
       });
       return;
     }
-
-    if (!mounted) return;
-    await _goToSuccess(shipmentId);
   }
 
   @override
@@ -1395,9 +1492,8 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
               children: [
                 const Spacer(flex: 2),
                 GestureDetector(
-                  onTap: _confirmed
-                      ? null
-                      : () => _startNfc(forceSimulate: true),
+                  // Restart real NFC listen — never treat a screen tap as NFC.
+                  onTap: _confirmed ? null : () => _startNfc(),
                   child: const _NfcPulseGraphic(),
                 ),
                 const SizedBox(height: 36),
@@ -1444,24 +1540,26 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
                       style: typo.button.copyWith(color: Colors.white),
                     ),
                   ),
-                TextButton(
-                  onPressed: _confirmed
-                      ? null
-                      : () => _startNfc(forceSimulate: true),
-                  child: Text(
-                    l10n.simulateTapDev,
-                    style: typo.button.copyWith(
-                      color: Colors.white,
-                      fontSize: 16,
+                if (_devSimulateAllowed) ...[
+                  TextButton(
+                    onPressed: _confirmed
+                        ? null
+                        : () => _startNfc(forceSimulate: true),
+                    child: Text(
+                      l10n.simulateTapDev,
+                      style: typo.button.copyWith(
+                        color: Colors.white,
+                        fontSize: 16,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.nfcSimulateDevHint,
-                  textAlign: TextAlign.center,
-                  style: typo.sm.copyWith(color: Colors.white60),
-                ),
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.nfcSimulateDevHint,
+                    textAlign: TextAlign.center,
+                    style: typo.sm.copyWith(color: Colors.white60),
+                  ),
+                ],
                 const SizedBox(height: 24),
                 Center(
                   child: OutlinedButton(

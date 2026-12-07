@@ -21,6 +21,11 @@ class DeliveryStatusBadge extends StatelessWidget {
       'collected' => (l10n.statusCollected, AppColors.primary, AppColors.primary.withValues(alpha: 0.12)),
       'in_transit' => (l10n.statusInTransit, AppColors.primary, AppColors.primary.withValues(alpha: 0.12)),
       'delivered' => (l10n.statusDelivered, AppColors.success, AppColors.success.withValues(alpha: 0.12)),
+      'handoff_refused' => (
+          'Handoff Refused',
+          AppColors.danger,
+          AppColors.danger.withValues(alpha: 0.12),
+        ),
       'disputed' => (l10n.statusDisputed, AppColors.danger, AppColors.danger.withValues(alpha: 0.12)),
       'cancelled' => (l10n.statusCancelled, AppColors.textSecondary, AppColors.border),
       'ready_for_handoff' => (l10n.statusReadyForHandoff, AppColors.warning, AppColors.warning.withValues(alpha: 0.12)),

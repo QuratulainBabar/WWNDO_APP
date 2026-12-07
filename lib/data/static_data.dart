@@ -174,6 +174,7 @@ abstract final class StaticData {
         ShipmentStatus.inTransit =>
           SenderPostedPhase.travelerSelected,
         ShipmentStatus.delivered ||
+        ShipmentStatus.handoffRefused ||
         ShipmentStatus.disputed ||
         ShipmentStatus.open =>
           null,
@@ -3825,6 +3826,7 @@ abstract final class StaticData {
       ShipmentStatus.collected => 3,
       ShipmentStatus.inTransit => 4,
       ShipmentStatus.delivered => 5,
+      ShipmentStatus.handoffRefused => 5,
       ShipmentStatus.disputed => 2,
     };
   }

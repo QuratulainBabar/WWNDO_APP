@@ -544,34 +544,28 @@ class _CounterOfferDetailScreenState extends State<CounterOfferDetailScreen> {
             else if (offer.awaitsPayment)
               Padding(
                 padding: context.pagePadding.copyWith(top: 8, bottom: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: Row(
                   children: [
-                    AppBadge(
-                      label: l10n.paymentPendingBadge,
-                      color: AppColors.warning,
-                      backgroundColor: AppColors.warning.withValues(alpha: 0.12),
-                      small: true,
-                      semiBold: true,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.counterOfferReservedPaymentIncomplete,
-                      style: typo.sm.copyWith(
-                        color: AppColors.textSecondary,
-                        height: 1.4,
+                    Expanded(
+                      child: AppButton(
+                        label: l10n.reject,
+                        variant: AppButtonVariant.danger,
+                        // Reject remains limited to open offers (pending/updated).
+                        onPressed: null,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    AppButton(
-                      label: payLocked
-                          ? (payCompleted
-                              ? l10n.paidLabel
-                              : l10n.processing)
-                          : _acting
-                              ? l10n.pleaseWaitEllipsis
-                              : l10n.completePayment,
-                      onPressed: _acting || payLocked ? null : _accept,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AppButton(
+                        label: _acting
+                            ? l10n.pleaseWaitEllipsis
+                            : (payCompleted
+                                ? l10n.paidLabel
+                                : l10n.retryPayment),
+                        // Reopens existing Payment Summary; backend resume
+                        // path prevents duplicate accept / charge.
+                        onPressed: _acting || payCompleted ? null : _accept,
+                      ),
                     ),
                   ],
                 ),

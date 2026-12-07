@@ -28,6 +28,9 @@ class ChatComposer extends StatelessWidget {
   Widget build(BuildContext context) {
     final typo = context.typo;
     final radius = BorderRadius.circular(borderRadius);
+    // Scaffold already shrinks for the IME. Keeping floating-nav SafeArea
+    // padding while the keyboard is open causes BOTTOM OVERFLOWED.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -37,6 +40,7 @@ class ChatComposer extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
+        bottom: !keyboardOpen,
         child: Row(
           children: [
             Material(

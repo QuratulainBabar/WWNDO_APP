@@ -113,6 +113,9 @@ abstract final class DeliveryLiveLoader {
       bidAmount: delivery.bidAmount,
       receiverAcceptedAt: delivery.receiverAcceptedAt,
       disputed: disputed,
+      handoffRefusedAt: delivery.handoffRefusedAt,
+      handoffRefusalReason: delivery.handoffRefusalReason,
+      handoffRefusalNote: delivery.handoffRefusalNote,
     );
 
     return DeliveryLiveSnapshot(

@@ -5,17 +5,17 @@ import 'package:flutter/foundation.dart';
 import 'package:nfc_manager/nfc_manager.dart';
 import 'package:nfc_manager/nfc_manager_android.dart';
 
-/// Hardware NFC handoff helper with simulated fallback for unsupported platforms.
+/// Hardware NFC handoff helper.
+///
+/// Approval requires a genuine NFC discovery event from the device radio.
+/// Simulated taps are opt-in only (dev/web) and never used as a silent fallback
+/// after timeout — that previously allowed remote "matches" with no proximity.
 class NfcHandoffService {
   NfcHandoffService._();
 
-  /// How long to wait for a physical NFC tag before confirming via the server.
-  /// Phone-to-phone tap is not a readable tag, so this must stay short.
-  static const Duration defaultTimeout = Duration(milliseconds: 1500);
-
-  /// Brief pause before a simulated tap (web / unsupported devices).
-  /// Kept short so CP1/CP2 feel instant in Chrome and on devices without NFC.
-  static const Duration defaultSimulateAfter = Duration(milliseconds: 200);
+  /// How long to keep listening for a physical NFC interaction.
+  /// NFC range is centimetres; users need time to bring phones together.
+  static const Duration defaultTimeout = Duration(seconds: 45);
 
   static Future<bool> isAvailable() async {
     if (kIsWeb) return false;
@@ -28,30 +28,23 @@ class NfcHandoffService {
     }
   }
 
-  /// Waits for an NFC tag discovery, then returns a device hash string.
-  /// Falls back to a simulated tap when NFC hardware is unavailable.
+  /// Waits for an NFC tag / peer discovery, then returns a device id string.
+  ///
+  /// When [allowSimulate] is false (production path), timeout or session failure
+  /// does **not** invent a tap — callers must retry or use an explicit sim path.
   static Future<String> waitForTap({
     Duration timeout = defaultTimeout,
-    Duration? simulateAfter,
-    bool allowSimulate = true,
+    bool allowSimulate = false,
     void Function(String status)? onStatus,
   }) async {
-    final simDelay = simulateAfter ??
-        (kIsWeb ? Duration.zero : defaultSimulateAfter);
-
     final available = await isAvailable();
     if (!available) {
-      onStatus?.call(
-        kIsWeb
-            ? 'Confirming secure tap…'
-            : 'NFC unavailable — using secure simulated tap',
-      );
       if (!allowSimulate) {
-        throw StateError('NFC is not available on this device');
+        throw StateError(
+          'NFC is not available. Hold an NFC-capable phone close to complete handoff.',
+        );
       }
-      if (simDelay > Duration.zero) {
-        await Future<void>.delayed(simDelay);
-      }
+      onStatus?.call('Confirming secure tap…');
       return 'sim-${DateTime.now().millisecondsSinceEpoch}';
     }
 
@@ -62,18 +55,21 @@ class NfcHandoffService {
     timeoutTimer = Timer(timeout, () {
       if (!completer.isCompleted) {
         NfcManager.instance.stopSession().catchError((_) {});
-        completer.completeError(TimeoutException('NFC tap timed out'));
+        completer.completeError(
+          TimeoutException(
+            'No NFC tap detected. Keep phones almost touching and retry.',
+          ),
+        );
       }
     });
 
     try {
-      // iso14443 is the fast path for phone NFC; extra RF tech slows polling.
+      // iso14443 is the phone NFC reader path; discovery only fires in range.
       await NfcManager.instance.startSession(
         pollingOptions: {NfcPollingOption.iso14443},
         onDiscovered: (NfcTag tag) async {
           if (completer.isCompleted) return;
           final id = _tagId(tag);
-          // Complete first so API confirm starts immediately; stop session after.
           completer.complete(id);
           unawaited(NfcManager.instance.stopSession().catchError((_) {}));
         },
@@ -82,9 +78,6 @@ class NfcHandoffService {
       timeoutTimer.cancel();
       if (allowSimulate) {
         onStatus?.call('NFC session failed — using simulated tap');
-        if (simDelay > Duration.zero) {
-          await Future<void>.delayed(simDelay);
-        }
         return 'sim-${DateTime.now().millisecondsSinceEpoch}';
       }
       rethrow;
@@ -97,11 +90,7 @@ class NfcHandoffService {
     } catch (e) {
       timeoutTimer.cancel();
       await NfcManager.instance.stopSession().catchError((_) {});
-      if (allowSimulate) {
-        // Already waited through [timeout] — return immediately.
-        onStatus?.call('Using simulated tap');
-        return 'sim-${DateTime.now().millisecondsSinceEpoch}';
-      }
+      // Never silently simulate after a real NFC listen timeout.
       rethrow;
     }
   }
@@ -115,6 +104,7 @@ class NfcHandoffService {
             .join();
       }
     } catch (_) {}
+    // Discovery still proves RF contact even without a stable Android id.
     return 'nfc-${DateTime.now().millisecondsSinceEpoch}';
   }
 

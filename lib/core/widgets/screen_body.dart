@@ -49,6 +49,13 @@ class ScreenBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectivePadding = context.pagePaddingWithKeyboard(padding);
     final canRefresh = onRefresh != null;
+    // Keep bottom inset inside the scroll padding (not SafeArea), so content
+    // scrolls continuously under the floating nav without an envelope shelf.
+    final bottomInset =
+        safeArea ? MediaQuery.paddingOf(context).bottom : 0.0;
+    final scrollPadding = effectivePadding.copyWith(
+      bottom: effectivePadding.bottom + bottomInset,
+    );
 
     // Bouncing + always-scrollable so RefreshIndicator can overscroll on web /
     // Android / short pages (Clamping alone often blocks the pull gesture).
@@ -58,7 +65,7 @@ class ScreenBody extends StatelessWidget {
 
     Widget body = SingleChildScrollView(
       physics: physics,
-      padding: effectivePadding,
+      padding: scrollPadding,
       keyboardDismissBehavior: keyboardDismiss
           ? ScrollViewKeyboardDismissBehavior.onDrag
           : ScrollViewKeyboardDismissBehavior.manual,
@@ -78,7 +85,7 @@ class ScreenBody extends StatelessWidget {
     }
 
     if (safeArea) {
-      body = SafeArea(child: body);
+      body = SafeArea(bottom: false, child: body);
     }
 
     return body;
@@ -100,13 +107,16 @@ class ScreenPadding extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final base = padding ?? context.pagePadding;
+    final bottomInset =
+        safeArea ? MediaQuery.paddingOf(context).bottom : 0.0;
     Widget body = Padding(
-      padding: padding ?? context.pagePadding,
+      padding: base.copyWith(bottom: base.bottom + bottomInset),
       child: child,
     );
 
     if (safeArea) {
-      body = SafeArea(child: body);
+      body = SafeArea(bottom: false, child: body);
     }
 
     return body;

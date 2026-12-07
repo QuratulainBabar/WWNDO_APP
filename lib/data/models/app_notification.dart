@@ -3,6 +3,8 @@ import 'wallet_role.dart';
 enum AppNotificationType {
   otp,
   kycUpdate,
+  profilePhotoApproved,
+  profilePhotoRejected,
   bid,
   bidAccepted,
   offerAccepted,
@@ -99,6 +101,10 @@ class AppNotification {
         return AppNotificationType.otp;
       case 'kycUpdate':
         return AppNotificationType.kycUpdate;
+      case 'profilePhotoApproved':
+        return AppNotificationType.profilePhotoApproved;
+      case 'profilePhotoRejected':
+        return AppNotificationType.profilePhotoRejected;
       case 'bid':
         return AppNotificationType.bid;
       case 'bidAccepted':

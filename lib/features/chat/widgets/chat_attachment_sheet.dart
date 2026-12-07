@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_floating_bottom_nav.dart';
 import '../../../l10n/app_localizations.dart';
 
 class ChatAttachmentSheet extends StatelessWidget {
@@ -12,13 +13,17 @@ class ChatAttachmentSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final typo = context.typo;
     final l10n = context.l10n;
+    // Floating pill nav overlays the sheet; pad so both options stay visible.
+    final bottomPad = AppFloatingBottomNav.bottomInsetFor(
+      MediaQuery.of(context),
+    );
 
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+      padding: EdgeInsets.fromLTRB(24, 12, 24, bottomPad),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,15 +44,15 @@ class ChatAttachmentSheet extends StatelessWidget {
           Text(l10n.shareParcelPhotoHint, style: typo.sm),
           const SizedBox(height: 16),
           ChatAttachmentOption(
-            icon: Icons.photo_library_outlined,
-            label: l10n.photoLibrary,
-            onTap: () => Navigator.pop(context, ImageSource.gallery),
-          ),
-          const SizedBox(height: 8),
-          ChatAttachmentOption(
             icon: Icons.photo_camera_outlined,
             label: l10n.takePhoto,
             onTap: () => Navigator.pop(context, ImageSource.camera),
+          ),
+          const SizedBox(height: 8),
+          ChatAttachmentOption(
+            icon: Icons.photo_outlined,
+            label: context.tr('Choose from gallery'),
+            onTap: () => Navigator.pop(context, ImageSource.gallery),
           ),
         ],
       ),
@@ -85,7 +90,10 @@ class ChatAttachmentOption extends StatelessWidget {
               const SizedBox(width: 12),
               Text(
                 label,
-                style: typo.body.copyWith(fontSize: 14, fontWeight: FontWeight.w500),
+                style: typo.body.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ],
           ),

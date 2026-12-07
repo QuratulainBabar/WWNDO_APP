@@ -13,12 +13,16 @@ class DeliveryTracking {
 
   static const stepCount = 5;
 
-  static List<String> stepLabelsFor({required bool travelerSelected}) => [
+  static List<String> stepLabelsFor({
+    required bool travelerSelected,
+    bool handoffRefused = false,
+  }) =>
+      [
         'Open',
         travelerSelected ? 'Traveler Selected' : 'Receiver Accepted',
         'Collected',
         'In Transit',
-        'Delivered',
+        handoffRefused ? 'Handoff Refused' : 'Delivered',
       ];
 
   static bool isTravelerSelectedApi(String? status) {
@@ -29,6 +33,7 @@ class DeliveryTracking {
       case 'collected':
       case 'in_transit':
       case 'delivered':
+      case 'handoff_refused':
         return true;
       default:
         return false;
@@ -50,6 +55,7 @@ class DeliveryTracking {
       case 'in_transit':
         return 4;
       case 'delivered':
+      case 'handoff_refused':
         return 5;
       case 'disputed':
         return 3;
@@ -63,8 +69,12 @@ class DeliveryTracking {
   factory DeliveryTracking.fromDelivery(CreatedDelivery delivery) {
     final status = delivery.status;
     final travelerSelected = isTravelerSelectedApi(status);
+    final refused = status?.trim().toLowerCase() == 'handoff_refused';
     return DeliveryTracking(
-      stepLabels: stepLabelsFor(travelerSelected: travelerSelected),
+      stepLabels: stepLabelsFor(
+        travelerSelected: travelerSelected,
+        handoffRefused: refused,
+      ),
       progress: progressFromApi(
         status,
         receiverAccepted: delivery.isReceiverAccepted,
@@ -90,7 +100,10 @@ class DeliveryTracking {
         : effectiveStepIndex;
 
     return DeliveryTracking(
-      stepLabels: stepLabelsFor(travelerSelected: travelerSelected),
+      stepLabels: stepLabelsFor(
+        travelerSelected: travelerSelected,
+        handoffRefused: effectiveStatus == ShipmentStatus.handoffRefused,
+      ),
       progress: progress,
     );
   }

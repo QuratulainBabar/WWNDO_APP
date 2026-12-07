@@ -280,17 +280,7 @@ class _TravelerHomeScreenState extends State<TravelerHomeScreen> {
     AppLocalizations l10n,
     int senderRequestCount,
   ) {
-    final typo = context.typo;
-    final labelStyle = typo.sm.copyWith(
-      fontWeight: FontWeight.w600,
-      height: 1.2,
-    );
-    const verticalPad = 32.0; // 16 top + 16 bottom
-    const iconSize = 28.0;
-    const iconGap = 10.0;
-    const horizontalPad = 12.0; // 6 + 6
     const gridGap = 10.0;
-    const borderWidth = 1.0; // Border.all on each tile
 
     final actions = <({String icon, String label, VoidCallback onTap, int badge})>[
       (
@@ -327,61 +317,35 @@ class _TravelerHomeScreenState extends State<TravelerHomeScreen> {
       ),
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final tileWidth = (constraints.maxWidth - gridGap) / 2;
-        final labelMaxWidth = (tileWidth - horizontalPad).clamp(0.0, double.infinity);
-        final textScaler = MediaQuery.textScalerOf(context);
-        final textDirection = Directionality.of(context);
+    // Fixed 2x2 rows avoid GridView shrinkWrap height quirks that left a
+    // large empty band above Active Deliveries.
+    Widget rowFor(List<({String icon, String label, VoidCallback onTap, int badge})> row) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < row.length; i++) ...[
+            if (i > 0) const SizedBox(width: gridGap),
+            Expanded(
+              child: _quickAction(
+                context,
+                row[i].icon,
+                row[i].label,
+                row[i].onTap,
+                badgeCount: row[i].badge,
+              ),
+            ),
+          ],
+        ],
+      );
+    }
 
-        var labelBlockHeight = 0.0;
-        for (final action in actions) {
-          final painter = TextPainter(
-            text: TextSpan(text: action.label, style: labelStyle),
-            textAlign: TextAlign.center,
-            textDirection: textDirection,
-            textScaler: textScaler,
-            maxLines: 2,
-            ellipsis: '…',
-          )..layout(maxWidth: labelMaxWidth);
-          if (painter.height > labelBlockHeight) {
-            labelBlockHeight = painter.height;
-          }
-        }
-        // Small buffer for glyph metrics / rounding across locales.
-        labelBlockHeight += 4;
-
-        // Border reduces the inner content area by 1px top + 1px bottom.
-        final tileHeight = verticalPad +
-            iconSize +
-            iconGap +
-            labelBlockHeight +
-            (borderWidth * 2);
-
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: actions.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: gridGap,
-            crossAxisSpacing: gridGap,
-            mainAxisExtent: tileHeight,
-          ),
-          itemBuilder: (context, index) {
-            final action = actions[index];
-            return _quickAction(
-              context,
-              action.icon,
-              action.label,
-              action.onTap,
-              badgeCount: action.badge,
-              labelStyle: labelStyle,
-              labelBlockHeight: labelBlockHeight,
-            );
-          },
-        );
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        rowFor(actions.sublist(0, 2)),
+        const SizedBox(height: gridGap),
+        rowFor(actions.sublist(2)),
+      ],
     );
   }
 
@@ -391,18 +355,15 @@ class _TravelerHomeScreenState extends State<TravelerHomeScreen> {
     String label,
     VoidCallback onTap, {
     int badgeCount = 0,
-    TextStyle? labelStyle,
-    required double labelBlockHeight,
   }) {
     final typo = context.typo;
-    final style = labelStyle ??
-        typo.sm.copyWith(fontWeight: FontWeight.w600, height: 1.2);
+    final style = typo.sm.copyWith(fontWeight: FontWeight.w600, height: 1.2);
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: double.infinity,
-        height: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(14),
@@ -410,33 +371,26 @@ class _TravelerHomeScreenState extends State<TravelerHomeScreen> {
         ),
         child: Stack(
           clipBehavior: Clip.none,
+          alignment: Alignment.topCenter,
           children: [
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppSvgIcon(
-                    asset: iconAsset,
-                    size: 28,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: labelBlockHeight,
-                    width: double.infinity,
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: style,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                AppSvgIcon(
+                  asset: iconAsset,
+                  size: 28,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ],
             ),
             if (badgeCount > 0)
               Positioned(

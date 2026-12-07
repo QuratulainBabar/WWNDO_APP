@@ -212,6 +212,7 @@ class _SenderChatScreenState extends State<SenderChatScreen>
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      resizeToAvoidBottomInset: true,
       appBar: BackHeader(
         title: traveler,
         showBottomBorder: false,

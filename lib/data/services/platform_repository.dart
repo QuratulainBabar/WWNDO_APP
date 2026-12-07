@@ -50,6 +50,56 @@ class PlatformRepository {
     return Map<String, dynamic>.from(res);
   }
 
+  Future<Map<String, dynamic>> getHandoverOtp({
+    required String deliveryId,
+    required String handoverType,
+  }) async {
+    final res = await _api.get(
+      '/nfc/deliveries/$deliveryId/handover-otp/$handoverType',
+      authenticated: true,
+    );
+    final session = res['session'] ??
+        (res['data'] is Map ? (res['data'] as Map)['session'] : null);
+    if (session is Map) return Map<String, dynamic>.from(session);
+    return Map<String, dynamic>.from(res);
+  }
+
+  Future<Map<String, dynamic>> resendHandoverOtp({
+    required String deliveryId,
+    required String handoverType,
+  }) async {
+    final res = await _api.post(
+      '/nfc/deliveries/$deliveryId/handover-otp/$handoverType/resend',
+      authenticated: true,
+    );
+    final session = res['session'] ??
+        (res['data'] is Map ? (res['data'] as Map)['session'] : null);
+    if (session is Map) return Map<String, dynamic>.from(session);
+    return Map<String, dynamic>.from(res);
+  }
+
+  Future<Map<String, dynamic>> confirmHandoverOtp({
+    required String deliveryId,
+    required String handoverType,
+    required String code,
+    double? gpsLat,
+    double? gpsLng,
+  }) async {
+    final res = await _api.post(
+      '/nfc/deliveries/$deliveryId/handover-otp/$handoverType/confirm',
+      body: {
+        'code': code,
+        'gpsLat': gpsLat,
+        'gpsLng': gpsLng,
+      },
+      authenticated: true,
+    );
+    if (res['data'] is Map) {
+      return Map<String, dynamic>.from(res['data'] as Map);
+    }
+    return Map<String, dynamic>.from(res);
+  }
+
   Future<Map<String, dynamic>> getMeetupStatus(String deliveryId) async {
     final res = await _api.get(
       '/meetup/deliveries/$deliveryId/meetup',
@@ -141,6 +191,22 @@ class PlatformRepository {
     final res = await _api.post(
       '/deliveries/$deliveryId/dispute',
       body: {'reason': reason},
+      authenticated: true,
+    );
+    return Map<String, dynamic>.from(res);
+  }
+
+  Future<Map<String, dynamic>> refuseHandoff({
+    required String deliveryId,
+    required String reason,
+    String? note,
+  }) async {
+    final res = await _api.post(
+      '/deliveries/$deliveryId/handoff-refuse',
+      body: {
+        'reason': reason,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
       authenticated: true,
     );
     return Map<String, dynamic>.from(res);

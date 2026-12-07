@@ -17,6 +17,7 @@ import '../../core/widgets/back_header.dart';
 import '../../data/models/bid.dart';
 import '../../data/models/created_delivery.dart';
 import '../../data/models/wallet_role.dart';
+import 'payment_methods_screen.dart';
 import '../../data/platform_fees.dart';
 import '../../data/services/delivery_repository.dart';
 import '../../data/services/trip_repository.dart';
@@ -77,6 +78,7 @@ class _BidAcceptancePaymentScreenState
   bool _stripeMethodCollected = false;
   String? _stripeClientSecret;
   String? _stripePaymentIntentId;
+  String? _savedPaymentMethodId;
   CreatedDelivery? _delivery;
   String? _error;
   _BidPaymentMethod? _paymentMethod;
@@ -314,11 +316,28 @@ class _BidAcceptancePaymentScreenState
     });
   }
 
-  void _selectStripe() {
+  Future<void> _selectStripe() async {
     if (_paying || _paid || !_stripeEnabled) return;
-    setState(() {
-      _paymentMethod = _BidPaymentMethod.stripe;
-    });
+    final totalCents = _currentTotalCents();
+    final result = await context.push<PaymentMethodResult>(
+      '/payment-methods',
+      extra: <String, dynamic>{
+        'totalCents': totalCents,
+        'walletAvailableCents': _walletAvailableCents,
+        'walletEnabled': true,
+        'stripeEnabled': _stripeEnabled,
+      },
+    );
+    if (!mounted || result == null) return;
+    if (result.method == 'wallet') {
+      _selectWallet();
+    } else if (result.method == 'saved_card' &&
+        result.paymentMethodId != null) {
+      setState(() {
+        _paymentMethod = _BidPaymentMethod.stripe;
+        _savedPaymentMethodId = result.paymentMethodId;
+      });
+    }
   }
 
   /// Creates a Stripe PaymentIntent for the full Pay Now amount and returns
@@ -400,8 +419,7 @@ class _BidAcceptancePaymentScreenState
       // the same (or any already-paid) sheet when accept retries.
       final presentedSecrets = <String>{};
 
-      // Card path: open Stripe sheet first (same as wallet top-up). Do not wait
-      // on offer resolution / setState before present — that blocked the sheet.
+      // Card path
       if (paymentMethod == _BidPaymentMethod.stripe) {
         await StripePayments.ensureConfigured(walletRepo);
         final stripeReady =
@@ -416,19 +434,32 @@ class _BidAcceptancePaymentScreenState
           return;
         }
 
-        final intent = await _createStripeIntent(walletRepo);
-        paymentIntentId = intent.paymentIntentId;
-        _stripeClientSecret = intent.clientSecret;
-        _stripePaymentIntentId = intent.paymentIntentId;
+        // If user selected a saved card, charge it server-side.
+        if (_savedPaymentMethodId != null) {
+          final amountCents = _stripeChargeCents();
+          final result = await walletRepo.payWithSavedCard(
+            amountCents: amountCents,
+            paymentMethodId: _savedPaymentMethodId!,
+            role: WalletRole.sender,
+          );
+          paymentIntentId = result['paymentIntentId'] as String?;
+          _stripeMethodCollected = true;
+        } else {
+          // Fallback: open Stripe sheet for new card
+          final intent = await _createStripeIntent(walletRepo);
+          paymentIntentId = intent.paymentIntentId;
+          _stripeClientSecret = intent.clientSecret;
+          _stripePaymentIntentId = intent.paymentIntentId;
 
-        await _presentStripeSheet(intent.clientSecret);
-        presentedSecrets.add(intent.clientSecret);
+          await _presentStripeSheet(intent.clientSecret);
+          presentedSecrets.add(intent.clientSecret);
 
-        await walletRepo.confirmTopUp(
-          paymentIntentId: intent.paymentIntentId,
-          contextRole: WalletRole.sender,
-        );
-        _stripeMethodCollected = true;
+          await walletRepo.confirmTopUp(
+            paymentIntentId: intent.paymentIntentId,
+            contextRole: WalletRole.sender,
+          );
+          _stripeMethodCollected = true;
+        }
       }
 
       final offerId = await _resolveOfferId();
@@ -694,8 +725,10 @@ class _BidAcceptancePaymentScreenState
               const SizedBox(height: 8),
               _PaymentMethodTile(
                 title: context.tr('Pay with card (Stripe)'),
-                subtitle:
-                    _stripeMethodCollected &&
+                subtitle: _savedPaymentMethodId != null &&
+                        selectedMethod == _BidPaymentMethod.stripe
+                    ? context.tr('Saved card selected · Tap Pay Now')
+                    : _stripeMethodCollected &&
                         selectedMethod == _BidPaymentMethod.stripe
                     ? context.l10n.cardSelectedTapPayNow
                     : context.l10n.chargeFullToCard(

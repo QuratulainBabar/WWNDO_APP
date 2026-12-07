@@ -967,6 +967,7 @@ class _ReceiverChatScreenState extends State<ReceiverChatScreen>
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      resizeToAvoidBottomInset: true,
       appBar: BackHeader(
         title: traveler,
         showBottomBorder: false,
@@ -1347,10 +1348,13 @@ class _ReceiverTrackingScreenState extends State<ReceiverTrackingScreen>
         status == 'bid_accepted' ||
         status == 'collected' ||
         status == 'in_transit' ||
-        status == 'delivered';
+        status == 'delivered' ||
+        status == 'handoff_refused';
     final canConfirmNfcCp2 =
         !delivery.disputed &&
+        !delivery.isHandoffRefused &&
         (status == 'in_transit' || status == 'collected');
+    final handoffRefused = delivery.isHandoffRefused;
     // A traveler is only reachable for chat once one has been matched to the
     // parcel. Right after the receiver accepts, none is assigned yet.
     final hasTraveler = (delivery.travelerId?.trim().isNotEmpty ?? false) ||
@@ -1358,7 +1362,8 @@ class _ReceiverTrackingScreenState extends State<ReceiverTrackingScreen>
         status == 'bid_accepted' ||
         status == 'collected' ||
         status == 'in_transit' ||
-        status == 'delivered';
+        status == 'delivered' ||
+        status == 'handoff_refused';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -1463,8 +1468,52 @@ class _ReceiverTrackingScreenState extends State<ReceiverTrackingScreen>
                         style: typo.sm.copyWith(height: 1.5),
                       ),
                       const SizedBox(height: 16),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.inventory_2_outlined,
+                              color: AppColors.danger.withValues(alpha: 0.9),
+                              size: 22,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    context.tr('Parcel handoff'),
+                                    style: typo.bodyBold.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    context.tr(
+                                      'Inspect the parcel before accepting.',
+                                    ),
+                                    style: typo.sm.copyWith(
+                                      color: AppColors.textSecondary,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                       AppButton(
-                        label: context.l10n.startNfcWithTraveler,
+                        label: context.tr('Accept Handoff'),
                         onPressed: () async {
                           await context.push(
                             '/nfc-confirm',
@@ -1476,6 +1525,86 @@ class _ReceiverTrackingScreenState extends State<ReceiverTrackingScreen>
                           );
                           if (mounted) await _load();
                         },
+                      ),
+                      const SizedBox(height: AppButton.stackGap),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          onPressed: () async {
+                            final refused = await context.push<bool>(
+                              '/handoff-refuse/${delivery.displayId}',
+                            );
+                            if (mounted && refused == true) await _load();
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.danger,
+                            side: const BorderSide(
+                              color: AppColors.danger,
+                              width: 1.5,
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Text(
+                            context.tr('Refuse Handoff'),
+                            style: typo.button.copyWith(
+                              color: AppColors.danger,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (handoffRefused) ...[
+                const SizedBox(height: 24),
+                AppCard(
+                  margin: EdgeInsets.zero,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.block,
+                            color: AppColors.danger,
+                            size: 22,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              context.tr('Handoff Refused'),
+                              style: typo.h3.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.danger,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (delivery.handoffRefusalDisplayReason != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          '${context.tr('Reason')}: ${delivery.handoffRefusalDisplayReason}',
+                          style: typo.sm.copyWith(
+                            color: AppColors.textPrimary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Text(
+                        context.tr(
+                          'NFC delivery confirmation is not available for this parcel.',
+                        ),
+                        style: typo.sm.copyWith(
+                          color: AppColors.textSecondary,
+                          height: 1.4,
+                        ),
                       ),
                     ],
                   ),

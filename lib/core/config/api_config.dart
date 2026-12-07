@@ -1,8 +1,8 @@
 /// API base URL for the WWNGO backend.
 ///
-/// Default is the live API (`https://wwngo.com/backend`).
-/// Local: `flutter run --dart-define=API_BASE_URL=http://192.168.100.16:3000`
-/// or the "wwngo_app (local API)" launch configuration.
+/// Default is the local Wi-Fi API (`http://172.16.11.24:3000`).
+/// Live: `flutter run --dart-define=API_BASE_URL=https://wwngo.com/backend`
+/// or the "wwngo_app (live API)" launch configuration.
 class ApiConfig {
   ApiConfig._();
 
@@ -13,11 +13,11 @@ class ApiConfig {
   static const String liveWebsiteUrl = 'https://wwngo.com';
 
   /// Local Wi-Fi backend for testing.
-  static const String localBaseUrl = 'http://192.168.100.16:3000';
+  static const String localBaseUrl = 'http://172.16.11.24:3000';
 
   static const String _configuredBase = String.fromEnvironment(
     'API_BASE_URL',
-    // Live API by default.
+    // Live API by default; override with local via dart_defines / launch config.
     defaultValue: liveBaseUrl,
   );
 

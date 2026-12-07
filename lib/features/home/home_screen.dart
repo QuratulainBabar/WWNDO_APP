@@ -9,8 +9,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/layout/responsive.dart';
 import '../../core/widgets/app_badge.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_floating_bottom_nav.dart';
 import '../../core/widgets/app_svg_icon.dart';
-import '../../core/widgets/bottom_nav_label.dart';
 import '../../core/widgets/screen_body.dart';
 import '../../core/widgets/stacked_route_endpoints.dart';
 import '../../core/widgets/wallet_card.dart';
@@ -86,96 +86,45 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final unreadAlerts =
         context.watch<NotificationRealtimeProvider>().unreadCount;
     return Scaffold(
-      body: widget.navigationShell,
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 72,
-            child: Row(
-              children: [
-                _Tab(navigationShell: widget.navigationShell, index: 0, iconAsset: AppIcons.home, label: l10n.home),
-                _Tab(navigationShell: widget.navigationShell, index: 1, iconAsset: AppIcons.track, label: l10n.track),
-                _Tab(navigationShell: widget.navigationShell, index: 2, iconAsset: AppIcons.notification, label: l10n.alert, badge: unreadAlerts),
-                _Tab(navigationShell: widget.navigationShell, index: 3, iconAsset: AppIcons.chat, label: l10n.chat, badge: unreadChats),
-                _Tab(navigationShell: widget.navigationShell, index: 4, iconAsset: AppIcons.profile, label: l10n.profile),
-              ],
-            ),
+      extendBody: true,
+      backgroundColor: AppColors.background,
+      body: AppFloatingBottomNav.paddedBody(child: widget.navigationShell),
+      bottomNavigationBar: AppFloatingBottomNav(
+        currentIndex: widget.navigationShell.currentIndex,
+        items: [
+          AppFloatingBottomNavItem(
+            iconAsset: AppIcons.home,
+            label: l10n.home,
+            onTap: () =>
+                widget.navigationShell.goBranch(0, initialLocation: true),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Tab extends StatelessWidget {
-  const _Tab({
-    required this.navigationShell,
-    required this.index,
-    required this.iconAsset,
-    required this.label,
-    this.badge = 0,
-  });
-
-  final StatefulNavigationShell navigationShell;
-  final int index;
-  final String iconAsset;
-  final String label;
-  final int badge;
-
-  @override
-  Widget build(BuildContext context) {
-    final typo = context.typo;
-    final active = navigationShell.currentIndex == index;
-    final color = active ? AppColors.primary : AppColors.textSecondary;
-    return Expanded(
-      child: InkWell(
-        onTap: () => navigationShell.goBranch(index, initialLocation: true),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                AppSvgIcon(asset: iconAsset, size: 22, color: color),
-                if (badge > 0)
-                  Positioned(
-                    right: -8,
-                    top: -4,
-                    child: Container(
-                      constraints: const BoxConstraints(minWidth: 16),
-                      height: 16,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppColors.danger,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        badge > 99 ? '99+' : '$badge',
-                        style: typo.caption.copyWith(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                          height: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            BottomNavLabel(
-              label: label,
-              color: color,
-              active: active,
-            ),
-          ],
-        ),
+          AppFloatingBottomNavItem(
+            iconAsset: AppIcons.track,
+            label: l10n.track,
+            onTap: () =>
+                widget.navigationShell.goBranch(1, initialLocation: true),
+          ),
+          AppFloatingBottomNavItem(
+            iconAsset: AppIcons.notification,
+            label: l10n.alert,
+            badge: unreadAlerts,
+            onTap: () =>
+                widget.navigationShell.goBranch(2, initialLocation: true),
+          ),
+          AppFloatingBottomNavItem(
+            iconAsset: AppIcons.chat,
+            label: l10n.chat,
+            badge: unreadChats,
+            onTap: () =>
+                widget.navigationShell.goBranch(3, initialLocation: true),
+          ),
+          AppFloatingBottomNavItem(
+            iconAsset: AppIcons.profile,
+            label: l10n.profile,
+            onTap: () =>
+                widget.navigationShell.goBranch(4, initialLocation: true),
+          ),
+        ],
       ),
     );
   }
@@ -491,8 +440,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final typo = context.typo;
     final authUser = context.watch<AuthProvider>().user;
-    final unreadNotifications =
-        context.watch<NotificationRealtimeProvider>().unreadCount;
     final firstName = (authUser?.firstName.trim().isNotEmpty ?? false)
         ? authUser!.firstName
         : context.l10n.greetingFallbackName;
@@ -589,15 +536,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               title: context.l10n.myPostedDeliveries,
               subtitle: context.l10n.myPostedDeliveriesSubtitle,
               route: '/my-posted-parcels',
-            ),
-            _menuLink(
-              context,
-              iconAsset: AppIcons.notification,
-              title: context.tr('Notifications'),
-              subtitle: context.l10n.notificationsSubtitle,
-              route: '/sender-notifications',
-              badge: unreadNotifications,
-              refreshUnreadOnReturn: true,
             ),
             SizedBox(height: context.blockGap),
             Text(

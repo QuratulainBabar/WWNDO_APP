@@ -226,6 +226,7 @@ class _TravelerChatScreenState extends State<TravelerChatScreen>
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      resizeToAvoidBottomInset: true,
       appBar: BackHeader(
         title: sender,
         showBottomBorder: false,

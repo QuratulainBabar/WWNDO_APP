@@ -41,8 +41,11 @@ import '../features/receiver/receiver_payment_screen.dart';
 import '../features/receiver/receiver_payment_success_screen.dart';
 import '../features/receiver/receiver_screens.dart';
 import '../features/receiver/receiver_shell.dart';
+import '../features/receiver/refuse_handoff_screen.dart';
 import '../features/sender/add_meetup_locations_screen.dart';
+import '../features/sender/add_payment_method_screen.dart';
 import '../features/sender/bid_acceptance_payment_screen.dart';
+import '../features/sender/payment_methods_screen.dart';
 import '../features/sender/bid_accepted_screen.dart';
 import '../features/sender/bid_payment_success_screen.dart';
 import '../features/sender/bid_requests_screen.dart';
@@ -56,12 +59,15 @@ import '../features/sender/discover_trip_detail_screen.dart';
 import '../features/sender/edit_posted_delivery_screen.dart';
 import '../features/sender/my_posted_parcels_screen.dart';
 import '../features/sender/negotiate_meetup_screen.dart';
+import '../features/sender/parcel_insurance_plans_screen.dart';
+import '../features/sender/models/parcel_insurance_plan.dart';
 import '../features/sender/post_delivery_screen.dart';
 import '../features/sender/sender_chat_screen.dart';
 import '../features/sender/sender_notifications_screen.dart';
 import '../features/sender/sender_parcel_waiting_screen.dart';
 import '../features/sender/sender_screens.dart';
 import '../features/sender/traveler_selected_confirmation_screen.dart';
+import '../features/tracking/nfc_handover_otp_screen.dart';
 import '../features/tracking/tracking_screens.dart';
 import '../features/traveler/bid_submitted_screen.dart';
 import '../features/traveler/cancel_trip_screen.dart';
@@ -617,6 +623,15 @@ final appRouter = GoRouter(
       ),
     ),
     GoRoute(
+      path: '/parcel-insurance-plans',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, state) => ParcelInsurancePlansScreen(
+        initialPlan: state.extra is ParcelInsurancePlan
+            ? state.extra as ParcelInsurancePlan
+            : null,
+      ),
+    ),
+    GoRoute(
       path: '/add-meetup-locations',
       parentNavigatorKey: rootNavigatorKey,
       builder: (_, state) {
@@ -763,6 +778,24 @@ final appRouter = GoRouter(
       builder: (_, state) => BidAcceptancePaymentScreen(
         acceptance: state.extra! as BidAcceptanceContext,
       ),
+    ),
+    GoRoute(
+      path: '/payment-methods',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, state) {
+        final args = state.extra! as Map<String, dynamic>;
+        return PaymentMethodsScreen(
+          totalCents: args['totalCents'] as int,
+          walletAvailableCents: args['walletAvailableCents'] as int,
+          walletEnabled: args['walletEnabled'] as bool? ?? true,
+          stripeEnabled: args['stripeEnabled'] as bool? ?? true,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/add-payment-method',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, __) => const AddPaymentMethodScreen(),
     ),
     GoRoute(
       path: '/bid-payment-success',
@@ -964,6 +997,30 @@ final appRouter = GoRouter(
       },
     ),
     GoRoute(
+      path: '/nfc-handover-otp',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, state) {
+        final extra = state.extra;
+        if (extra is! Map) {
+          return const NfcHandoverOtpScreen(
+            shipmentId: '',
+            checkpoint: 1,
+            isTraveler: false,
+          );
+        }
+        final expiresRaw = extra['expiresAt']?.toString();
+        return NfcHandoverOtpScreen(
+          shipmentId: (extra['shipmentId'] ?? '').toString(),
+          checkpoint: (extra['checkpoint'] as num?)?.toInt() ?? 1,
+          isTraveler: extra['isTraveler'] == true,
+          initialOtpCode: extra['otpCode']?.toString(),
+          initialExpiresAt: expiresRaw != null
+              ? DateTime.tryParse(expiresRaw)?.toLocal()
+              : null,
+        );
+      },
+    ),
+    GoRoute(
       path: '/nfc-confirm/:id',
       parentNavigatorKey: rootNavigatorKey,
       builder: (_, state) {
@@ -991,6 +1048,12 @@ final appRouter = GoRouter(
         }
         return NfcConfirmScreen(shipmentId: extra as String?);
       },
+    ),
+    GoRoute(
+      path: '/handoff-refuse/:id',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, state) =>
+          RefuseHandoffScreen(shipmentId: state.pathParameters['id']!),
     ),
     GoRoute(
       path: '/dispute-form/:id',

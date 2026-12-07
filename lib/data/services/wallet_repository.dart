@@ -307,6 +307,58 @@ class WalletRepository {
     }
   }
 
+  // ── Saved Payment Methods (cards) ──
+
+  /// GET /api/v1/wallet/saved-cards
+  Future<List<Map<String, dynamic>>> listSavedCards() async {
+    if (_isDemoMode) return const [];
+    final data = await _apiClient.get(
+      '/wallet/saved-cards',
+      authenticated: true,
+    );
+    final list = data['cards'];
+    if (list is! List) return const [];
+    return list
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  /// POST /api/v1/wallet/saved-cards/setup-intent
+  Future<Map<String, dynamic>> createCardSetupIntent() async {
+    return _apiClient.post(
+      '/wallet/saved-cards/setup-intent',
+      authenticated: true,
+    );
+  }
+
+  /// DELETE /api/v1/wallet/saved-cards/:id
+  Future<void> deleteSavedCard(String paymentMethodId) async {
+    await _apiClient.delete(
+      '/wallet/saved-cards/${Uri.encodeComponent(paymentMethodId)}',
+      authenticated: true,
+    );
+  }
+
+  /// POST /api/v1/wallet/saved-cards/pay — charge a saved card
+  Future<Map<String, dynamic>> payWithSavedCard({
+    required int amountCents,
+    required String paymentMethodId,
+    WalletRole role = WalletRole.sender,
+    String? currency,
+  }) async {
+    return _apiClient.post(
+      '/wallet/saved-cards/pay',
+      body: {
+        'amountCents': amountCents,
+        'paymentMethodId': paymentMethodId,
+        'role': role.queryParam,
+        if (currency != null && currency.isNotEmpty) 'currency': currency,
+      },
+      authenticated: true,
+    );
+  }
+
   /// POST /api/v1/wallet/connect/onboard
   Future<Map<String, dynamic>> startConnectOnboarding({String? role}) async {
     if (_isDemoMode) {

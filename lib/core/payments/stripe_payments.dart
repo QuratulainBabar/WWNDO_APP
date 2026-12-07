@@ -243,4 +243,38 @@ class StripePayments {
       await Stripe.instance.confirmPaymentSheetPayment();
     });
   }
+
+  /// Present Payment Sheet in SetupIntent mode so the user can save a card
+  /// without being charged. Returns normally on success, throws on cancel.
+  static Future<void> presentSetupIntent({
+    required String setupIntentClientSecret,
+    String merchantDisplayName = 'WWNGO',
+  }) async {
+    _assertReady();
+    final secret = setupIntentClientSecret.trim();
+    if (secret.isEmpty) {
+      throw const ApiException(
+        message: 'Missing setup intent secret.',
+        code: 'STRIPE_NOT_CONFIGURED',
+      );
+    }
+    if (kDebugMode) {
+      debugPrint('Stripe: opening setup intent sheet');
+    }
+    await _runSheet(() async {
+      await Stripe.instance.initPaymentSheet(
+        paymentSheetParameters: SetupPaymentSheetParameters(
+          setupIntentClientSecret: secret,
+          merchantDisplayName: merchantDisplayName,
+          style: ThemeMode.light,
+          appearance: _appearance,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      await Stripe.instance.presentPaymentSheet();
+      if (kDebugMode) {
+        debugPrint('Stripe: setup intent sheet completed');
+      }
+    });
+  }
 }

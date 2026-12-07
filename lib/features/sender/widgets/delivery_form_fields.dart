@@ -18,11 +18,13 @@ import '../../../l10n/app_localizations.dart';
 import '../../../providers/auth_provider.dart';
 import '../../traveler/widgets/route_city_dropdown.dart';
 import '../delivery_form_helpers.dart';
+import '../models/parcel_insurance_plan.dart';
 import 'airport_route_search_fields.dart';
 import 'description_field.dart';
 import 'maximum_budget_field.dart';
 import 'meetup_locations_card.dart';
 import 'parcel_acknowledgement_section.dart';
+import 'parcel_insurance_section.dart';
 import 'parcel_photos_section.dart';
 import 'platform_fee_section.dart';
 import 'receiver_info_section.dart';
@@ -93,6 +95,7 @@ class DeliveryFormFieldsState extends State<DeliveryFormFields> {
   late double _weightKg;
   String _receiverEmail = '';
   String _receiverPhone = '';
+  ParcelInsurancePlan? _selectedInsurancePlan;
   late final TextEditingController _descriptionController;
 
   final Map<String, ({String id, String url})> _existingPhotos = {};
@@ -209,6 +212,15 @@ class DeliveryFormFieldsState extends State<DeliveryFormFields> {
   void dispose() {
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  Future<void> _openInsurancePlans() async {
+    final result = await context.push<ParcelInsurancePlan>(
+      '/parcel-insurance-plans',
+      extra: _selectedInsurancePlan,
+    );
+    if (!mounted || result == null) return;
+    setState(() => _selectedInsurancePlan = result);
   }
 
   List<({String id, String url})> get _visibleExistingPhotos => _existingPhotos
@@ -803,6 +815,14 @@ class DeliveryFormFieldsState extends State<DeliveryFormFields> {
             errorText: _descriptionError,
           ),
         ),
+        if (!widget.isEditMode) ...[
+          const SizedBox(height: 12),
+          ParcelInsuranceSection(
+            selectedPlan: _selectedInsurancePlan,
+            onChooseInsurance: _openInsurancePlans,
+            onChangePlan: _openInsurancePlans,
+          ),
+        ],
         const SizedBox(height: 12),
         ReceiverInfoSection(
           initialEmail: _receiverEmail,

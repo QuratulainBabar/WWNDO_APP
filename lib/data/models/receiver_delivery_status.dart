@@ -50,6 +50,14 @@ class ReceiverDeliveryStatus {
         isPendingRequest: false,
       );
     }
+    if (status == 'handoff_refused') {
+      return const ReceiverDeliveryStatus(
+        label: 'Handoff Refused',
+        color: AppColors.danger,
+        isPast: true,
+        isPendingRequest: false,
+      );
+    }
     if (status == 'posted' && !accepted) {
       return const ReceiverDeliveryStatus(
         label: 'New Request',
@@ -103,6 +111,8 @@ class ReceiverDeliveryStatus {
     switch (label) {
       case 'Delivered':
         return ShipmentStatus.delivered;
+      case 'Handoff Refused':
+        return ShipmentStatus.handoffRefused;
       case 'In Transit':
         return ShipmentStatus.inTransit;
       case 'Collected':

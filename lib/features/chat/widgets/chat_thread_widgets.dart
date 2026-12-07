@@ -119,39 +119,49 @@ class ChatEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final typo = context.typo;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.10),
-                shape: BoxShape.circle,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.10),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        color: AppColors.primary,
+                        size: 30,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      context.l10n.noMessagesYet,
+                      style: typo.bodyBold.copyWith(fontSize: 16),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      message ?? context.l10n.sayHelloToStart,
+                      textAlign: TextAlign.center,
+                      style: typo.sm.copyWith(color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
               ),
-              child: const Icon(
-                Icons.chat_bubble_outline_rounded,
-                color: AppColors.primary,
-                size: 30,
-              ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              context.l10n.noMessagesYet,
-              style: typo.bodyBold.copyWith(fontSize: 16),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              message ?? context.l10n.sayHelloToStart,
-              textAlign: TextAlign.center,
-              style: typo.sm.copyWith(color: AppColors.textSecondary),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

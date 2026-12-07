@@ -147,6 +147,12 @@ class SenderDeliveryStatus {
           color: AppColors.success,
           isActive: false,
         );
+      case 'handoff_refused':
+        return const SenderDeliveryStatus(
+          label: 'Handoff Refused',
+          color: AppColors.danger,
+          isActive: false,
+        );
       case 'cancelled':
         return const SenderDeliveryStatus(
           label: 'Cancelled',

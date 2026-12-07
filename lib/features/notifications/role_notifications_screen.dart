@@ -248,14 +248,18 @@ class _RoleNotificationsScreenState extends State<RoleNotificationsScreen>
           WalletRole.sender => '/home',
         };
 
+    final pagePad = context.pagePadding;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: widget.useBackLink
           ? null
           : BackHeader(title: context.tr('Notifications'), fallbackRoute: backRoute),
       body: SafeArea(
+        bottom: false,
         child: Padding(
-          padding: context.pagePadding,
+          padding: EdgeInsets.fromLTRB(pagePad.left, pagePad.top, pagePad.right, 0),
           child: RefreshIndicator(
             color: AppColors.primary,
             onRefresh: () => _load(),
@@ -286,6 +290,9 @@ class _RoleNotificationsScreenState extends State<RoleNotificationsScreen>
                   ),
                 ),
                 ..._buildSlivers(context, typo),
+                SliverToBoxAdapter(
+                  child: SizedBox(height: pagePad.bottom + bottomInset),
+                ),
               ],
             ),
           ),
@@ -668,7 +675,7 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-class _NotificationTile extends StatelessWidget {
+class _NotificationTile extends StatefulWidget {
   const _NotificationTile({
     required this.notification,
     required this.role,
@@ -678,6 +685,13 @@ class _NotificationTile extends StatelessWidget {
   final AppNotification notification;
   final WalletRole role;
   final VoidCallback onOpen;
+
+  @override
+  State<_NotificationTile> createState() => _NotificationTileState();
+}
+
+class _NotificationTileState extends State<_NotificationTile> {
+  bool _expanded = false;
 
   static bool _isShellTabRoute(String route) {
     const shellRoutes = {
@@ -828,6 +842,14 @@ class _NotificationTile extends StatelessWidget {
           icon: Icons.verified_user_rounded,
           color: AppColors.primary,
         ),
+      AppNotificationType.profilePhotoApproved => (
+          icon: Icons.photo_camera_rounded,
+          color: AppColors.success,
+        ),
+      AppNotificationType.profilePhotoRejected => (
+          icon: Icons.photo_camera_rounded,
+          color: AppColors.danger,
+        ),
       AppNotificationType.otp => (
           icon: Icons.lock_rounded,
           color: AppColors.secondary,
@@ -843,9 +865,14 @@ class _NotificationTile extends StatelessWidget {
     };
   }
 
+  void _toggleDetails() {
+    setState(() => _expanded = !_expanded);
+  }
+
   void _open(BuildContext context) {
-    onOpen();
-    final n = notification;
+    widget.onOpen();
+    final n = widget.notification;
+    final role = widget.role;
     final rawRoute = n.route?.trim();
 
     if ((n.type == AppNotificationType.counterOffer ||
@@ -887,11 +914,12 @@ class _NotificationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final typo = context.typo;
-    final n = notification;
+    final n = widget.notification;
     final isTripAlert = _isTripAvailableNotification(n);
     final tripParts = isTripAlert ? _tripBodyParts(n) : null;
     final visual = _visualFor(n);
     final hasRoute = (n.route ?? '').trim().isNotEmpty;
+    final showChip = _showsTypeChip(n);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -900,129 +928,188 @@ class _NotificationTile extends StatelessWidget {
             ? AppColors.primary.withValues(alpha: 0.06)
             : AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: () => _open(context),
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: n.unread
-                    ? AppColors.primary.withValues(alpha: 0.22)
-                    : AppColors.border,
-              ),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: n.unread
+                  ? AppColors.primary.withValues(alpha: 0.22)
+                  : AppColors.border,
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: visual.color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(visual.icon, color: visual.color, size: 22),
-                    ),
-                    if (n.unread)
-                      Positioned(
-                        right: -2,
-                        top: -2,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.surface,
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                onTap: () => _open(context),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(16),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      Stack(
+                        clipBehavior: Clip.none,
                         children: [
-                          Expanded(
-                            child: Text(
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: visual.color.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(
+                              visual.icon,
+                              color: visual.color,
+                              size: 22,
+                            ),
+                          ),
+                          if (n.unread)
+                            Positioned(
+                              right: -2,
+                              top: -2,
+                              child: Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.surface,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
                               context.tr(_displayTitle(n)),
                               style: typo.bodyBold.copyWith(
-                                fontWeight:
-                                    n.unread ? FontWeight.w800 : FontWeight.w600,
+                                fontWeight: n.unread
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
                                 color: AppColors.textPrimary,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            context.tr(n.time),
-                            style: typo.caption.copyWith(
-                              color: AppColors.textSecondary,
+                            const SizedBox(height: 2),
+                            Text(
+                              context.tr(n.time),
+                              style: typo.caption.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 4),
-                      if (tripParts != null) ...[
-                        Text(
-                          context.tr(tripParts.subtitle),
-                          style: typo.sm.copyWith(
-                            color: AppColors.textSecondary,
-                            height: 1.35,
+                      if (hasRoute) ...[
+                        const SizedBox(width: 4),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textDisabled,
+                            size: 22,
                           ),
                         ),
-                        if (tripParts.routeLabel != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            tripParts.routeLabel!,
-                            style: typo.sm.copyWith(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ] else
-                        Text(
-                          context.tr(_displayBody(n)),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: typo.sm.copyWith(
-                            color: AppColors.textSecondary,
-                            height: 1.4,
-                          ),
-                        ),
-                      if (_showsTypeChip(n)) ...[
-                        const SizedBox(height: 8),
-                        _TypeChip(type: n.type),
                       ],
                     ],
                   ),
                 ),
-                if (hasRoute) ...[
-                  const SizedBox(width: 4),
-                  Padding(
-                    padding: EdgeInsets.only(top: 10),
-                    child: Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.textDisabled,
-                      size: 22,
-                    ),
+              ),
+              Divider(
+                height: 1,
+                thickness: 1,
+                indent: 12,
+                endIndent: 12,
+                color: AppColors.border.withValues(alpha: 0.9),
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: _expanded
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (tripParts != null) ...[
+                              Text(
+                                context.tr(tripParts.subtitle),
+                                style: typo.sm.copyWith(
+                                  color: AppColors.textSecondary,
+                                  height: 1.35,
+                                ),
+                              ),
+                              if (tripParts.routeLabel != null) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  tripParts.routeLabel!,
+                                  style: typo.sm.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ] else
+                              Text(
+                                context.tr(_displayBody(n)),
+                                style: typo.sm.copyWith(
+                                  color: AppColors.textSecondary,
+                                  height: 1.4,
+                                ),
+                              ),
+                            if (showChip) ...[
+                              const SizedBox(height: 8),
+                              _TypeChip(type: n.type),
+                            ],
+                          ],
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              InkWell(
+                onTap: _toggleDetails,
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(16),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.tr(
+                            _expanded
+                                ? 'Hide Notification Details'
+                                : 'View Notification Details',
+                          ),
+                          style: typo.sm.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        _expanded
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        color: AppColors.primary,
+                        size: 22,
+                      ),
+                    ],
                   ),
-                ],
-              ],
-            ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1041,6 +1128,8 @@ class _TypeChip extends StatelessWidget {
     final label = switch (type) {
       AppNotificationType.otp => l10n.chipOtp,
       AppNotificationType.kycUpdate => l10n.chipKyc,
+      AppNotificationType.profilePhotoApproved ||
+      AppNotificationType.profilePhotoRejected => l10n.alert,
       AppNotificationType.bid => l10n.chipBid,
       AppNotificationType.bidAccepted => l10n.chipAccepted,
       AppNotificationType.offerAccepted => l10n.chipOfferAccepted,

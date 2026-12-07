@@ -12,6 +12,7 @@ enum ShipmentStatus {
   collected,
   inTransit,
   delivered,
+  handoffRefused,
   disputed,
 }
 
@@ -66,6 +67,7 @@ extension ShipmentStatusX on ShipmentStatus {
         ShipmentStatus.collected => 'Collected',
         ShipmentStatus.inTransit => 'In Transit',
         ShipmentStatus.delivered => 'Delivered',
+        ShipmentStatus.handoffRefused => 'Handoff Refused',
         ShipmentStatus.disputed => 'Disputed',
       };
 
@@ -77,6 +79,7 @@ extension ShipmentStatusX on ShipmentStatus {
         ShipmentStatus.collected => AppColors.warning,
         ShipmentStatus.inTransit => AppColors.transit,
         ShipmentStatus.delivered => AppColors.success,
+        ShipmentStatus.handoffRefused => AppColors.danger,
         ShipmentStatus.disputed => AppColors.danger,
       };
 
@@ -190,6 +193,7 @@ class Shipment {
         ShipmentStatus.collected => 3,
         ShipmentStatus.inTransit => 4,
         ShipmentStatus.delivered => 5,
+        ShipmentStatus.handoffRefused => 5,
         ShipmentStatus.disputed => 2,
       };
 

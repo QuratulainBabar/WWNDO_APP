@@ -1,39 +1,35 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-/// Firebase client config for project `chatapp-5c41d`.
-///
-/// Download `google-services.json` from Firebase Console → Project settings →
-/// Your apps → Android (`com.wwngo.wwngo_app`), then copy:
-/// - apiKey → current_key
-/// - appId → mobilesdk_app_id
-/// - messagingSenderId → project_number
-///
-/// iOS: add an iOS app with bundle id `com.wwngo.app`, then set
-/// `FIREBASE_IOS_APP_ID` via `--dart-define-from-file=dart_defines.json`.
+/// Firebase client config for project `wwngo-21cc7`.
+/// Must match `android/app/google-services.json` and
+/// `ios/Runner/GoogleService-Info.plist`.
 class DefaultFirebaseOptions {
   static bool get isConfigured {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-      return _apiKey.isNotEmpty &&
+      return _iosApiKey.isNotEmpty &&
           _iosAppId.isNotEmpty &&
           _messagingSenderId.isNotEmpty;
     }
-    return _apiKey.isNotEmpty &&
+    return _androidApiKey.isNotEmpty &&
         _androidAppId.isNotEmpty &&
         _messagingSenderId.isNotEmpty;
   }
 
-  // Paste from Firebase Console / google-services.json (see comments above).
-  static const String _apiKey = 'AIzaSyAHwBl9gvH9MKHixOgfh0L8SN7qI6rAG3I';
-  static const String _androidAppId =
-      '1:707811310736:android:ad018119d4155ca6df6c15';
-  static const String _iosAppId = String.fromEnvironment(
-    'FIREBASE_IOS_APP_ID',
-    defaultValue: '',
-  );
-  static const String _messagingSenderId = '707811310736';
+  static const String _messagingSenderId = '166422952774';
+  static const String projectId = 'wwngo-21cc7';
+  static const String _storageBucket = 'wwngo-21cc7.firebasestorage.app';
 
-  static const String projectId = 'chatapp-5c41d';
+  // From android/app/google-services.json
+  static const String _androidApiKey =
+      'AIzaSyB4vUIk8b3rJGuTetkRtmhzyoAiExak6bs';
+  static const String _androidAppId =
+      '1:166422952774:android:390a93467eff075925c347';
+
+  // From ios/Runner/GoogleService-Info.plist
+  static const String _iosApiKey = 'AIzaSyDVsA0JDKLTUhZgWd9J0aeCmVJMClGuDUc';
+  static const String _iosAppId =
+      '1:166422952774:ios:c4e81bae3aa1c8ea25c347';
 
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
@@ -52,19 +48,19 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: _apiKey,
+    apiKey: _androidApiKey,
     appId: _androidAppId,
     messagingSenderId: _messagingSenderId,
     projectId: projectId,
-    storageBucket: 'chatapp-5c41d.firebasestorage.app',
+    storageBucket: _storageBucket,
   );
 
-  static FirebaseOptions get ios => FirebaseOptions(
-        apiKey: _apiKey,
-        appId: _iosAppId,
-        messagingSenderId: _messagingSenderId,
-        projectId: projectId,
-        iosBundleId: 'com.wwngo.app',
-        storageBucket: 'chatapp-5c41d.firebasestorage.app',
-      );
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: _iosApiKey,
+    appId: _iosAppId,
+    messagingSenderId: _messagingSenderId,
+    projectId: projectId,
+    iosBundleId: 'com.wwngo.app',
+    storageBucket: _storageBucket,
+  );
 }

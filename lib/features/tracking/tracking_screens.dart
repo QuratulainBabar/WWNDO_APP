@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -1255,8 +1256,13 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
       if (useSimulate) {
         deviceId = 'sim-${DateTime.now().millisecondsSinceEpoch}';
       } else {
-        // Genuine NFC discovery only — no timeout/unavailable silent fallback.
+        // Fixed roles for the whole session (no phase switching):
+        // Traveler = HCE emulator (stays up until confirm); other = reader.
+        final shipmentId = widget.shipmentId ?? '';
+        final checkpoint = _isCheckpoint2 ? 2 : 1;
         deviceId = await NfcHandoffService.waitForTap(
+          sessionToken: '$shipmentId:$checkpoint',
+          asEmulator: widget.isTraveler,
           allowSimulate: false,
           onStatus: (s) {
             if (mounted) setState(() => _status = s);
@@ -1264,8 +1270,15 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
         );
       }
       if (_cancelled || !mounted) return;
-      await _complete(deviceId: deviceId);
+      // Match on-screen copy: confirm proximity with a short vibration.
+      unawaited(HapticFeedback.mediumImpact());
+      final releaseNfc = await _complete(deviceId: deviceId);
+      // Keep HCE up while waiting for the peer to finish reading/confirming.
+      if (releaseNfc) {
+        await NfcHandoffService.stop();
+      }
     } catch (e) {
+      await NfcHandoffService.stop();
       if (!mounted || _cancelled) return;
       setState(() {
         _listening = false;
@@ -1332,6 +1345,7 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
     Map<String, dynamic>? otpSession,
   }) async {
     if (!mounted) return;
+    await NfcHandoffService.stop();
     // After mutual NFC match, both parties must complete Handover OTP
     // before Collected / Delivered status advances.
     final code = otpSession?['otpCode']?.toString();
@@ -1352,15 +1366,17 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
     );
   }
 
-  Future<void> _complete({String? deviceId}) async {
-    if (!mounted || _confirmed || _cancelled) return;
+  /// Returns true when NFC hardware can be released; false while waiting for peer
+  /// (HCE must stay up so the other phone can still finish the tap).
+  Future<bool> _complete({String? deviceId}) async {
+    if (!mounted || _confirmed || _cancelled) return true;
     final shipmentId = widget.shipmentId;
     if (shipmentId == null || shipmentId.isEmpty) {
       if (mounted) {
         AppToast.error(context, context.l10n.deliveryIdMissingForNfc);
       }
       setState(() => _listening = false);
-      return;
+      return true;
     }
 
     _confirmed = true;
@@ -1417,15 +1433,16 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
           _status = context.l10n.nfcTapRecordedWaitingPeer;
         });
         _startPeerPoll(shipmentId);
-        return;
+        // Traveler HCE must remain active for the peer reader.
+        return !widget.isTraveler;
       }
 
       final otpSession = result['otpSession'] is Map
           ? Map<String, dynamic>.from(result['otpSession'] as Map)
           : null;
-      if (!mounted) return;
+      if (!mounted) return true;
       await _goToSuccess(shipmentId, otpSession: otpSession);
-      return;
+      return true;
     } on ApiException catch (e) {
       if (e.code == 'NFC_PENDING_PEER') {
         if (mounted) {
@@ -1436,7 +1453,7 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
           });
           _startPeerPoll(shipmentId);
         }
-        return;
+        return !widget.isTraveler;
       }
       if (mounted) {
         AppToast.error(context, 'NFC checkpoint failed: ${e.message}');
@@ -1445,7 +1462,7 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
         _confirmed = false;
         _listening = false;
       });
-      return;
+      return true;
     } catch (e) {
       if (mounted) {
         AppToast.error(context, 'NFC checkpoint failed: $e');
@@ -1454,7 +1471,7 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
         _confirmed = false;
         _listening = false;
       });
-      return;
+      return true;
     }
   }
 
@@ -1496,7 +1513,24 @@ class _NfcConfirmScreenState extends State<NfcConfirmScreen> {
                   onTap: _confirmed ? null : () => _startNfc(),
                   child: const _NfcPulseGraphic(),
                 ),
-                const SizedBox(height: 36),
+                const SizedBox(height: 28),
+                Text(
+                  l10n.nfcTapBacksTogether,
+                  textAlign: TextAlign.center,
+                  style: typo.nfcBody.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 18,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  l10n.nfcHoldRearCoversHint,
+                  textAlign: TextAlign.center,
+                  style: typo.nfcBody,
+                ),
+                const SizedBox(height: 28),
                 Text(title, textAlign: TextAlign.center, style: typo.nfcTitle),
                 if (widget.shipmentId != null &&
                     widget.shipmentId!.isNotEmpty) ...[

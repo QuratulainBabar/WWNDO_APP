@@ -65,6 +65,18 @@ class _AddPaymentMethodScreenState extends State<AddPaymentMethodScreen> {
     }
   }
 
+  void _selectRevolutPay() {
+    if (_busy) return;
+    AppToast.success(
+      context,
+      context.tr(
+        'Revolut Pay appears in Stripe Payment Sheet when available',
+      ),
+    );
+    // Return without saving — Payment Methods already offers Revolut Pay.
+    context.pop(false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final typo = context.typo;
@@ -89,6 +101,16 @@ class _AddPaymentMethodScreenState extends State<AddPaymentMethodScreen> {
               subtitle: context.tr('Save a card via Stripe for future payments'),
               busy: _busy,
               onTap: _addCreditCard,
+            ),
+            const SizedBox(height: 12),
+            _OptionCard(
+              icon: Icons.account_balance_rounded,
+              title: context.tr('Revolut Pay'),
+              subtitle: context.tr(
+                'Use Revolut Pay in Stripe when topping up or paying',
+              ),
+              busy: _busy,
+              onTap: _selectRevolutPay,
             ),
           ],
         ),

@@ -970,6 +970,9 @@ const Map<String, String> _enExtra = {
   'byLand': 'By Land',
   'nfcTapRecordedWaitingPeer': 'Your tap is recorded — waiting for the other phone…',
   'holdPhonesTogetherNfc': 'Hold phones together to tap NFC…',
+  'nfcTapBacksTogether': 'Tap the backs of your phones together',
+  'nfcHoldRearCoversHint':
+      'Hold the rear covers facing each other (within 1–4 cm) until you feel a vibration.',
   'nfcSessionFailedSimulated': 'NFC session failed — using simulated tap',
   'usingSimulatedTap': 'Using simulated tap',
   'senderTravelerPair': 'Sender ↔ Traveler',

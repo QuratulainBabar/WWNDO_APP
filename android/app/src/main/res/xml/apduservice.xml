@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/wwngo_hce_desc"
+    android:requireDeviceUnlock="false">
+    <aid-group
+        android:description="@string/wwngo_hce_desc"
+        android:category="other">
+        <!-- Proprietary AID: F0 01 "WNGO" 01 -->
+        <aid-filter android:name="F001574E474F01"/>
+    </aid-group>
+</host-apdu-service>

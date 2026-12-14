@@ -13,14 +13,14 @@ import '../../data/services/wallet_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/auth_provider.dart';
 
-/// Result returned when the sender picks a payment method and taps Continue.
+/// Result returned when the user picks a payment method and taps Continue.
 class PaymentMethodResult {
   const PaymentMethodResult({
     required this.method,
     this.paymentMethodId,
   });
 
-  /// 'wallet', 'saved_card', or 'stripe_new' (open Payment Sheet).
+  /// 'wallet' | 'saved_card' | 'stripe_new' (open Stripe Payment Sheet).
   final String method;
 
   /// Stripe PaymentMethod id when method == 'saved_card'.
@@ -34,12 +34,17 @@ class PaymentMethodsScreen extends StatefulWidget {
     required this.walletAvailableCents,
     required this.walletEnabled,
     required this.stripeEnabled,
+    this.showStripePayOptions = false,
   });
 
   final int totalCents;
   final int walletAvailableCents;
   final bool walletEnabled;
   final bool stripeEnabled;
+
+  /// When true (e.g. Top Up), show Credit/Debit + Revolut Pay under "or"
+  /// to open Stripe Payment Sheet for a one-time charge.
+  final bool showStripePayOptions;
 
   @override
   State<PaymentMethodsScreen> createState() => _PaymentMethodsScreenState();
@@ -49,11 +54,18 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
   List<Map<String, dynamic>> _cards = [];
   bool _loading = true;
   String? _selectedCardId;
-  String _selectedMethod = 'wallet'; // 'wallet' | 'saved_card'
+  /// 'wallet' | 'saved_card' | 'stripe_new'
+  String _selectedMethod = 'wallet';
+  /// Which Stripe pay-now tile is highlighted: 'card' | 'revolut'
+  String _stripePayOption = 'card';
 
   @override
   void initState() {
     super.initState();
+    if (!widget.walletEnabled) {
+      _selectedMethod =
+          widget.showStripePayOptions ? 'stripe_new' : 'saved_card';
+    }
     _loadCards();
   }
 
@@ -73,11 +85,16 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
       setState(() {
         _cards = cards;
         _loading = false;
-        // Auto-select first card if wallet can't cover total and cards exist.
-        if (widget.walletAvailableCents < widget.totalCents &&
-            cards.isNotEmpty) {
-          _selectedMethod = 'saved_card';
-          _selectedCardId = cards.first['id'] as String?;
+        if (cards.isNotEmpty) {
+          // Prefer a saved card when available.
+          if (!widget.walletEnabled ||
+              widget.walletAvailableCents < widget.totalCents) {
+            _selectedMethod = 'saved_card';
+            _selectedCardId = cards.first['id'] as String?;
+          }
+        } else if (!widget.walletEnabled && widget.showStripePayOptions) {
+          _selectedMethod = 'stripe_new';
+          _selectedCardId = null;
         }
       });
     } catch (_) {
@@ -106,6 +123,14 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     });
   }
 
+  void _selectStripeNew(String option) {
+    setState(() {
+      _selectedMethod = 'stripe_new';
+      _stripePayOption = option;
+      _selectedCardId = null;
+    });
+  }
+
   void _continue() {
     if (_selectedMethod == 'wallet') {
       context.pop(const PaymentMethodResult(method: 'wallet'));
@@ -114,6 +139,8 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
         method: 'saved_card',
         paymentMethodId: _selectedCardId,
       ));
+    } else if (_selectedMethod == 'stripe_new') {
+      context.pop(const PaymentMethodResult(method: 'stripe_new'));
     }
   }
 
@@ -125,6 +152,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
         '\$${(widget.walletAvailableCents / 100).toStringAsFixed(2)}';
     final walletCovers = widget.walletAvailableCents >= widget.totalCents;
     final canContinue = _selectedMethod == 'wallet' ||
+        _selectedMethod == 'stripe_new' ||
         (_selectedMethod == 'saved_card' && _selectedCardId != null);
 
     return Scaffold(
@@ -143,7 +171,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
               ),
               const SizedBox(height: 8),
               _MethodTile(
-                leading: const Icon(Icons.account_balance_wallet_rounded,
+                leading: Icon(Icons.account_balance_wallet_rounded,
                     color: AppColors.primary),
                 title: context.tr('Pay from wallet'),
                 subtitle: 'Available: $walletStr',
@@ -200,13 +228,12 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  border:
-                      Border.all(color: AppColors.border, style: BorderStyle.solid),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.add_rounded, color: AppColors.primary),
+                    Icon(Icons.add_rounded, color: AppColors.primary),
                     const SizedBox(width: 8),
                     Text(
                       context.tr('Add Payment Method'),
@@ -219,6 +246,43 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                 ),
               ),
             ),
+
+            if (widget.showStripePayOptions && widget.stripeEnabled) ...[
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(child: Divider(color: AppColors.border)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      context.tr('or'),
+                      style: typo.sm.copyWith(color: AppColors.textSecondary),
+                    ),
+                  ),
+                  Expanded(child: Divider(color: AppColors.border)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _MethodTile(
+                leading: Icon(Icons.credit_card_rounded,
+                    color: AppColors.primary),
+                title: context.tr('Credit / Debit Card'),
+                subtitle: context.tr('Pay with Stripe Payment Sheet'),
+                selected: _selectedMethod == 'stripe_new' &&
+                    _stripePayOption == 'card',
+                onTap: () => _selectStripeNew('card'),
+              ),
+              const SizedBox(height: 8),
+              _MethodTile(
+                leading: Icon(Icons.account_balance_rounded,
+                    color: AppColors.primary),
+                title: context.tr('Revolut Pay'),
+                subtitle: context.tr('Available in Stripe when supported'),
+                selected: _selectedMethod == 'stripe_new' &&
+                    _stripePayOption == 'revolut',
+                onTap: () => _selectStripeNew('revolut'),
+              ),
+            ],
 
             const SizedBox(height: 28),
             AppButton(
@@ -312,19 +376,6 @@ class _SavedCardTile extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  IconData _brandIcon(String brand) {
-    switch (brand.toLowerCase()) {
-      case 'visa':
-        return Icons.credit_card;
-      case 'mastercard':
-        return Icons.credit_card;
-      case 'amex':
-        return Icons.credit_card;
-      default:
-        return Icons.credit_card;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final typo = context.typo;
@@ -339,6 +390,9 @@ class _SavedCardTile extends StatelessWidget {
     final bg = selected
         ? AppColors.primary.withValues(alpha: 0.06)
         : AppColors.surface;
+    final brandLabel = brand.isEmpty
+        ? 'Card'
+        : '${brand[0].toUpperCase()}${brand.substring(1)}';
 
     return Material(
       color: bg,
@@ -362,22 +416,24 @@ class _SavedCardTile extends StatelessWidget {
                 color: selected ? AppColors.primary : AppColors.textSecondary,
               ),
               const SizedBox(width: 12),
-              Icon(_brandIcon(brand), color: AppColors.primary, size: 28),
+              Icon(Icons.credit_card, color: AppColors.primary, size: 28),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${brand[0].toUpperCase()}${brand.substring(1)}  ••••  $last4',
-                      style: typo.bodyBold.copyWith(fontWeight: FontWeight.w700),
+                      '$brandLabel  ••••  $last4',
+                      style:
+                          typo.bodyBold.copyWith(fontWeight: FontWeight.w700),
                     ),
                     if (expiry.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
                           expiry,
-                          style: typo.sm.copyWith(color: AppColors.textSecondary),
+                          style: typo.sm
+                              .copyWith(color: AppColors.textSecondary),
                         ),
                       ),
                   ],

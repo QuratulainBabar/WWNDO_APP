@@ -789,6 +789,8 @@ final appRouter = GoRouter(
           walletAvailableCents: args['walletAvailableCents'] as int,
           walletEnabled: args['walletEnabled'] as bool? ?? true,
           stripeEnabled: args['stripeEnabled'] as bool? ?? true,
+          showStripePayOptions:
+              args['showStripePayOptions'] as bool? ?? false,
         );
       },
     ),

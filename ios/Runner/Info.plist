@@ -91,9 +91,25 @@
 	<string>WWNGO uses Face ID for quick and secure sign-in.</string>
 	<key>NFCReaderUsageDescription</key>
 	<string>WWNGO uses NFC to confirm parcel handoff and delivery between sender, traveler, and receiver.</string>
+	<key>NSNearbyInteractionUsageDescription</key>
+	<string>WWNGO uses Nearby Interaction so two iPhones can confirm parcel handoff when held close together.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>WWNGO uses the local network briefly so two nearby iPhones can securely confirm a handoff.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>WWNGO uses Bluetooth so an iPhone and Android phone can confirm parcel handoff when held close together.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>WWNGO uses Bluetooth so an iPhone and Android phone can confirm parcel handoff when held close together.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_wwngo-ho._tcp</string>
+	</array>
 	<key>com.apple.developer.nfc.readersession.formats</key>
 	<array>
 		<string>TAG</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
 	</array>
 </dict>
 </plist>

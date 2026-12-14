@@ -5,7 +5,9 @@ import '../../l10n/app_localizations.dart';
 
 import '../../core/platform/keyboard_utils.dart';
 import '../../core/api/api_exception.dart';
+import '../../core/config/demo_mode.dart';
 import '../../core/layout/responsive.dart';
+import '../../core/payments/stripe_payments.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/app_button.dart';
@@ -14,8 +16,11 @@ import '../../core/widgets/back_header.dart';
 import '../../core/widgets/screen_body.dart';
 import '../../core/payments/stripe_connect_return.dart';
 import '../../data/models/wallet_role.dart';
+import '../../data/services/wallet_repository.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/currency_provider.dart';
 import '../../providers/wallet_provider.dart';
+import '../sender/payment_methods_screen.dart';
 
 class WalletTopUpScreen extends StatefulWidget {
   const WalletTopUpScreen({super.key});
@@ -88,24 +93,46 @@ class _WalletTopUpScreenState extends State<WalletTopUpScreen> {
   Future<void> _pay(WalletRole role) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final currency = context.read<CurrencyProvider>();
-    final wallet = context.read<WalletProvider>();
     final cents = currency.parseMajorToMinor(_amountController.text);
     if (cents <= 0) {
       setState(() => _error = context.l10n.enterValidAmount);
       return;
     }
 
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() => _error = null);
+
+    // Open Payment Methods first; keep the entered amount for the charge.
+    final result = await context.push<PaymentMethodResult>(
+      '/payment-methods',
+      extra: <String, dynamic>{
+        'totalCents': cents,
+        'walletAvailableCents': 0,
+        'walletEnabled': false,
+        'stripeEnabled': true,
+        'showStripePayOptions': true,
+      },
+    );
+    if (!mounted || result == null) return;
+
+    setState(() => _busy = true);
     try {
-      // Backend converts display currency → USD via FX, then opens Stripe in USD.
-      await wallet.topUp(
-        role: role,
-        amountCents: cents,
-        currency: currency.code,
-      );
+      if (result.method == 'saved_card' &&
+          result.paymentMethodId != null &&
+          result.paymentMethodId!.isNotEmpty) {
+        await _topUpWithSavedCard(
+          role: role,
+          amountCents: cents,
+          paymentMethodId: result.paymentMethodId!,
+          currencyCode: currency.code,
+        );
+      } else {
+        // Credit/Debit / Revolut → existing Stripe Payment Sheet top-up.
+        await context.read<WalletProvider>().topUp(
+          role: role,
+          amountCents: cents,
+          currency: currency.code,
+        );
+      }
       if (!mounted) return;
       context.pushReplacement(
         '/wallet/top-up/success?role=${role.queryParam}',
@@ -113,13 +140,59 @@ class _WalletTopUpScreenState extends State<WalletTopUpScreen> {
       );
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.code == 'PAYMENT_CANCELLED') return;
       setState(() => _error = e.message);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() => _error = context.l10n.topUpFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _topUpWithSavedCard({
+    required WalletRole role,
+    required int amountCents,
+    required String paymentMethodId,
+    required String currencyCode,
+  }) async {
+    final auth = context.read<AuthProvider>();
+    final walletRepo = WalletRepository(
+      apiClient: auth.repository.apiClient,
+      demoMode: context.read<DemoModeProvider>(),
+    );
+    await StripePayments.ensureConfigured(walletRepo);
+
+    final data = await walletRepo.payWithSavedCard(
+      amountCents: amountCents,
+      paymentMethodId: paymentMethodId,
+      role: role,
+      currency: currencyCode,
+    );
+
+    final status = (data['status'] as String?)?.toLowerCase() ?? '';
+    if (status != 'succeeded' && status.isNotEmpty) {
+      final intentId = data['paymentIntentId'] as String?;
+      if (intentId != null && intentId.isNotEmpty) {
+        // Rare SCA / incomplete path — confirm once if backend did not credit yet.
+        await walletRepo.confirmTopUp(
+          paymentIntentId: intentId,
+          contextRole: role,
+        );
+      } else {
+        throw const ApiException(
+          message: 'Card payment did not complete.',
+          code: 'PAYMENT_INCOMPLETE',
+        );
+      }
+    }
+
+    // Wallet already credited exactly once by /saved-cards/pay when succeeded.
+    await context.read<WalletProvider>().refresh(
+      role,
+      silent: true,
+      includeFullHistory: true,
+    );
   }
 
   @override

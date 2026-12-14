@@ -2048,6 +2048,8 @@ class AppLocalizations {
 
   String get nfcTapRecordedWaitingPeer => _t('nfcTapRecordedWaitingPeer');
   String get holdPhonesTogetherNfc => _t('holdPhonesTogetherNfc');
+  String get nfcTapBacksTogether => _t('nfcTapBacksTogether');
+  String get nfcHoldRearCoversHint => _t('nfcHoldRearCoversHint');
   String get nfcSessionFailedSimulated => _t('nfcSessionFailedSimulated');
   String get usingSimulatedTap => _t('usingSimulatedTap');
   String get senderTravelerPair => _t('senderTravelerPair');

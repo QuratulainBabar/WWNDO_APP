@@ -12,5 +12,10 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    // iPhone↔iPhone proximity (UWB).
+    WwngoIosProximity.shared.setup(messenger: messenger)
+    // Android↔iPhone proximity (BLE). Same-OS paths stay separate.
+    WwngoCrossProximity.shared.setup(messenger: messenger)
   }
 }

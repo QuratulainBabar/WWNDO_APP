@@ -43,6 +43,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 abstract final class PushNotificationService {
   static bool _initialized = false;
   static String? _lastRegisteredToken;
+  static AuthRepository? _authRepository;
 
   /// Invoked when a chat-message push arrives while the app is foregrounded, so
   /// listeners can refresh the badge and any open matching thread.
@@ -84,8 +85,12 @@ abstract final class PushNotificationService {
         _navigateFromMessage(initialMessage);
       }
 
-      FirebaseMessaging.instance.onTokenRefresh.listen((token) {
+      FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
         _lastRegisteredToken = null;
+        final repo = _authRepository;
+        if (repo != null) {
+          await registerIfAuthenticated(repo);
+        }
       });
 
       await FirebaseMessaging.instance.setAutoInitEnabled(true);
@@ -104,6 +109,7 @@ abstract final class PushNotificationService {
   static String? preferredLanguageCode;
 
   static Future<void> registerIfAuthenticated(AuthRepository repository) async {
+    _authRepository = repository;
     if (!_initialized) {
       if (kDebugMode) {
         debugPrint('[Push] skip register — Firebase not initialized');

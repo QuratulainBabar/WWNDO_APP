@@ -1,8 +1,8 @@
 /// API base URL for the WWNGO backend.
 ///
-/// Default is the local LAN API (`http://172.16.11.21:3000`).
-/// Live: `flutter run --dart-define=API_BASE_URL=https://wwngo.com/backend`
-/// or the "wwngo_app (live API)" launch configuration.
+/// Default is production (`https://wwngo.com/backend`).
+/// Local: `flutter run --dart-define=API_BASE_URL=http://172.16.11.21:3000`
+/// or the "wwngo_app (local API)" launch configuration.
 class ApiConfig {
   ApiConfig._();
 
@@ -17,8 +17,8 @@ class ApiConfig {
 
   static const String _configuredBase = String.fromEnvironment(
     'API_BASE_URL',
-    // Local API by default for device/emulator testing.
-    defaultValue: localBaseUrl,
+    // Production API by default.
+    defaultValue: liveBaseUrl,
   );
 
   static const String _configuredWebsite = String.fromEnvironment(
@@ -29,7 +29,7 @@ class ApiConfig {
   /// REST / Socket.io origin (no trailing slash).
   static String get baseUrl {
     var raw = _configuredBase.trim();
-    if (raw.isEmpty) raw = localBaseUrl;
+    if (raw.isEmpty) raw = liveBaseUrl;
     if (raw.endsWith('/')) return raw.substring(0, raw.length - 1);
     return raw;
   }

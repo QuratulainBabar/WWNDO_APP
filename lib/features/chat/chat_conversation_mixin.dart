@@ -21,6 +21,8 @@ mixin ChatConversationMixin<T extends StatefulWidget> on State<T> {
   ChatThread? get chatThread => null;
 
   StreamSubscription<String?>? _liveResyncSub;
+  StreamSubscription<ChatMessage>? _liveMessageSub;
+  StreamSubscription<ChatMessageReceipt>? _liveReceiptSub;
   VoidCallback? _liveRealtimeListener;
   ChatRealtimeProvider? _liveRealtime;
   String? _liveConversationId;
@@ -198,7 +200,7 @@ mixin ChatConversationMixin<T extends StatefulWidget> on State<T> {
     );
   }
 
-  /// Attach FCM/REST live listeners for an open thread.
+  /// Attach Socket.io (+ FCM/REST backup) live listeners for an open thread.
   ///
   /// Call this **after** seeding [chatMessages] from REST. Pass [resyncMessages]
   /// so the screen can catch up when an FCM chat push arrives or the app resumes.
@@ -216,6 +218,7 @@ mixin ChatConversationMixin<T extends StatefulWidget> on State<T> {
     _liveResyncMessages = resyncMessages;
 
     realtime.joinConversation(conversationId);
+    realtime.ackRead(conversationId);
 
     // Provider cache + notifyListeners keeps ticks in sync after REST merges.
     _liveRealtimeListener = () {
@@ -224,6 +227,34 @@ mixin ChatConversationMixin<T extends StatefulWidget> on State<T> {
     };
     realtime.addListener(_liveRealtimeListener!);
     applyBufferedReceipts();
+
+    // Instant peer messages + own echo reconciliation (all roles).
+    _liveMessageSub = realtime.onMessage.listen((incoming) {
+      if (!mounted) return;
+      if (!_sameConversation(incoming.conversationId, conversationId)) return;
+      final mine = myId != null &&
+          incoming.senderId != null &&
+          incoming.senderId!.toLowerCase() == myId.toLowerCase();
+      final resolved = incoming.copyWith(isMine: mine);
+      if (resolved.isMine) {
+        if (reconcileOwnEcho(resolved)) return;
+        return;
+      }
+      final id = resolved.id;
+      if (id != null &&
+          chatMessages.any((m) => m.id != null && _sameId(m.id, id))) {
+        return;
+      }
+      setState(() => chatMessages.add(_withBufferedReceipt(resolved)));
+      scrollChatToBottom();
+      realtime.ackRead(conversationId);
+    });
+
+    _liveReceiptSub = realtime.onReceipt.listen((receipt) {
+      if (!mounted) return;
+      if (!_sameConversation(receipt.conversationId, conversationId)) return;
+      applyMessageReceipts(receipt);
+    });
 
     _liveResyncSub = realtime.onResyncNeeded.listen((targetId) {
       if (!mounted) return;
@@ -310,6 +341,10 @@ mixin ChatConversationMixin<T extends StatefulWidget> on State<T> {
   void detachLiveChatListeners({bool leaveConversation = true}) {
     _liveResyncSub?.cancel();
     _liveResyncSub = null;
+    _liveMessageSub?.cancel();
+    _liveMessageSub = null;
+    _liveReceiptSub?.cancel();
+    _liveReceiptSub = null;
     final listener = _liveRealtimeListener;
     if (listener != null) {
       _liveRealtime?.removeListener(listener);

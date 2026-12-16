@@ -3,16 +3,24 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../data/models/chat_message.dart';
+import '../data/services/socket_chat_service.dart';
 
-/// Coordinates open chat threads without Socket.io.
+/// Coordinates open chat threads for sender / traveler / receiver.
 ///
-/// New peer messages arrive via FCM → [requestResync] / [requestInboxRefresh]
-/// → open screens and the Chats inbox fetch REST.
-/// A short HTTP poll while a thread is open covers cases where FCM is delayed
-/// (e.g. web / flaky push).
+/// Primary path: Socket.io `chat_message` + `message_receipts`.
+/// Backup: FCM → [requestResync] / [requestInboxRefresh], plus a slow poll
+/// while a thread is open (covers missed sockets).
 class ChatRealtimeProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _demoMode = false;
   bool _observingLifecycle = false;
+
+  SocketChatService? _socket;
+  Future<String?> Function()? _getAccessToken;
+  String? _userId;
+
+  StreamSubscription<ChatMessage>? _messageSub;
+  StreamSubscription<ChatMessageReceipt>? _receiptSub;
+  StreamSubscription<void>? _connectedSub;
 
   final _messageController = StreamController<ChatMessage>.broadcast();
   final _receiptController = StreamController<ChatMessageReceipt>.broadcast();
@@ -32,7 +40,6 @@ class ChatRealtimeProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// so the chat tab badge can refresh live.
   void Function()? onIncomingPeerMessage;
 
-  /// Kept for API compatibility; chat no longer pushes bodies over sockets.
   Stream<ChatMessage> get onMessage => _messageController.stream;
   Stream<ChatMessageReceipt> get onReceipt => _receiptController.stream;
 
@@ -40,12 +47,10 @@ class ChatRealtimeProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// open conversations (e.g. after app resume / FCM).
   Stream<String?> get onResyncNeeded => _resyncController.stream;
 
-  /// Fires when the Chats inbox list should re-fetch conversation previews
-  /// (latest message, unread, ordering) without requiring pull-to-refresh.
+  /// Fires when the Chats inbox list should re-fetch conversation previews.
   Stream<void> get onInboxRefreshNeeded => _inboxRefreshController.stream;
 
-  /// Always false — chat realtime no longer uses Socket.io.
-  bool get isConnected => false;
+  bool get isConnected => _socket?.isConnected ?? false;
 
   bool isConversationOpen(String conversationId) =>
       _openConversations.contains(conversationId.toLowerCase());
@@ -62,33 +67,94 @@ class ChatRealtimeProvider extends ChangeNotifier with WidgetsBindingObserver {
     bool demoMode = false,
   }) async {
     _ensureLifecycleObserver();
-    // Token / user kept on the start() signature for existing call sites.
-    // Chat no longer opens a Socket.io session.
+    _getAccessToken = getAccessToken;
+    _userId = userId;
     _demoMode = demoMode;
+
     if (demoMode) {
-      _stopOpenPoll();
-    } else {
-      _ensureOpenPoll();
+      await stop();
+      _demoMode = true;
+      notifyListeners();
+      return;
     }
+
+    _socket ??= SocketChatService(getAccessToken: () async {
+      final getter = _getAccessToken;
+      if (getter == null) return null;
+      return getter();
+    });
+    _socket!.setUserId(userId);
+    _wireSocketStreams();
+    await _socket!.connect();
+    _ensureOpenPoll();
     notifyListeners();
   }
 
+  void _wireSocketStreams() {
+    final socket = _socket;
+    if (socket == null) return;
+    _messageSub?.cancel();
+    _receiptSub?.cancel();
+    _connectedSub?.cancel();
+
+    _messageSub = socket.onMessage.listen((message) {
+      if (_messageController.isClosed) return;
+      _messageController.add(message);
+      final cid = message.conversationId;
+      if (cid == null || cid.isEmpty) return;
+      if (!isConversationOpen(cid)) {
+        requestInboxRefresh();
+      }
+    });
+
+    _receiptSub = socket.onReceipt.listen((receipt) {
+      for (final id in receipt.messageIds) {
+        if (id.isEmpty) continue;
+        final key = id.toLowerCase();
+        final prev = _receiptByMessageId[key];
+        _receiptByMessageId[key] = prev == null
+            ? receipt.status
+            : maxChatReceiptStatus(prev, receipt.status);
+      }
+      if (!_receiptController.isClosed) {
+        _receiptController.add(receipt);
+      }
+      notifyListeners();
+    });
+
+    _connectedSub = socket.onConnected.listen((_) {
+      notifyListeners();
+      if (_openConversations.isNotEmpty) {
+        // Catch anything missed while reconnecting.
+        requestResync();
+      }
+    });
+  }
+
   Future<void> ensureConnected() async {
-    // No-op: chat updates are FCM + REST, not sockets.
+    if (_demoMode) return;
+    final socket = _socket;
+    if (socket == null) return;
+    socket.setUserId(_userId);
+    await socket.connect();
   }
 
   void joinConversation(String conversationId) {
     if (conversationId.isEmpty) return;
     _openConversations.add(conversationId.toLowerCase());
+    _socket?.joinConversation(conversationId);
+    unawaited(ensureConnected());
     _ensureOpenPoll();
   }
 
   void ackRead(String conversationId) {
-    // Read state is applied by GET /conversations/:id (called on resync/open).
+    if (conversationId.isEmpty) return;
+    _socket?.ackRead(conversationId);
   }
 
   void leaveConversation(String conversationId) {
     _openConversations.remove(conversationId.toLowerCase());
+    _socket?.leaveConversation(conversationId);
     if (_openConversations.isEmpty) {
       _stopOpenPoll();
     }
@@ -101,16 +167,13 @@ class ChatRealtimeProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (conversationId != null &&
         conversationId.isNotEmpty &&
         !isConversationOpen(conversationId)) {
-      // Still refresh whatever thread is open — covers ID mismatches from push
-      // payloads so the sender does not need a manual page refresh.
       _resyncController.add(null);
       return;
     }
     _resyncController.add(conversationId);
   }
 
-  /// Ask any mounted Chats inbox (sender / traveler / receiver) to reload
-  /// conversation previews from REST.
+  /// Ask any mounted Chats inbox to reload conversation previews from REST.
   void requestInboxRefresh() {
     if (_inboxRefreshController.isClosed) return;
     _inboxRefreshController.add(null);
@@ -119,6 +182,14 @@ class ChatRealtimeProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> stop() async {
     _stopOpenPoll();
+    _messageSub?.cancel();
+    _receiptSub?.cancel();
+    _connectedSub?.cancel();
+    _messageSub = null;
+    _receiptSub = null;
+    _connectedSub = null;
+    _socket?.dispose();
+    _socket = null;
     _openConversations.clear();
     notifyListeners();
   }
@@ -131,6 +202,7 @@ class ChatRealtimeProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _onAppResumed() async {
+    await ensureConnected();
     if (_openConversations.isNotEmpty) {
       requestResync();
     }
@@ -148,8 +220,8 @@ class ChatRealtimeProvider extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     if (_openPollTimer != null) return;
-    // Backup for delayed/missed FCM while a thread is visible.
-    _openPollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+    // Slow backup only — sockets are the primary path.
+    _openPollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
       if (_openConversations.isEmpty) {
         _stopOpenPoll();
         return;
@@ -169,12 +241,11 @@ class ChatRealtimeProvider extends ChangeNotifier with WidgetsBindingObserver {
       WidgetsBinding.instance.removeObserver(this);
       _observingLifecycle = false;
     }
-    _stopOpenPoll();
+    unawaited(stop());
     _messageController.close();
     _receiptController.close();
     _resyncController.close();
     _inboxRefreshController.close();
-    _openConversations.clear();
     _receiptByMessageId.clear();
     super.dispose();
   }

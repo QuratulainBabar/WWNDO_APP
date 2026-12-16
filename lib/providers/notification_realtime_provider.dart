@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../core/config/demo_mode.dart';
+import '../core/navigation/app_navigation.dart';
+import '../core/push/push_notification_banner.dart';
 import '../data/models/app_notification.dart';
 import '../data/models/wallet_role.dart';
 import '../data/notification_service.dart';
@@ -10,6 +12,18 @@ import '../data/services/auth_repository.dart';
 import '../data/services/chat_repository.dart';
 import '../data/services/notification_realtime_service.dart';
 import '../data/services/notification_repository.dart';
+import '../router/app_router.dart';
+
+String _alertsRouteFor(WalletRole role) {
+  switch (role) {
+    case WalletRole.traveler:
+      return '/traveler-notifications';
+    case WalletRole.receiver:
+      return '/receiver-notifications';
+    case WalletRole.sender:
+      return '/sender-notifications';
+  }
+}
 
 /// Keeps sender / traveler / receiver notification badges and inbox in sync via SSE.
 class NotificationRealtimeProvider extends ChangeNotifier
@@ -100,6 +114,20 @@ class NotificationRealtimeProvider extends ChangeNotifier
       if (notification.isDeliveryRelated) {
         _deliveryUpdateTick++;
       }
+      // In-app banner for sender / traveler / receiver while the app is open.
+      // (FCM covers background; SSE covers live foreground for every role.)
+      PushNotificationBanner.show(
+        title: notification.title,
+        body: notification.body,
+        onTap: () {
+          final route = notification.route?.trim();
+          if (route == null || route.isEmpty) {
+            appRouter.go(_alertsRouteFor(notification.role));
+            return;
+          }
+          appRouter.go(normalizeNotificationRoute(route));
+        },
+      );
       notifyListeners();
     });
 

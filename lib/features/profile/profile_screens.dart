@@ -26,7 +26,6 @@ import '../../core/widgets/app_labeled_field.dart';
 import '../../core/widgets/app_svg_icon.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/back_header.dart';
-import '../../core/widgets/back_link.dart';
 import '../../core/widgets/kyc_status_badge.dart';
 import '../../core/widgets/role_switch_card.dart';
 import '../../core/widgets/screen_body.dart';
@@ -190,8 +189,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            BackLink(onTap: () => context.go('/home')),
-            const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -270,13 +267,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
             const SizedBox(height: 16),
+            const RoleSwitchCard(currentRole: ShipmentRole.sender),
+            const SizedBox(height: 16),
             ProfileTrustIndicators(
               metrics: _trustMetrics,
               authUser: authUser,
               loading: _trustMetricsLoading,
             ),
-            const SizedBox(height: 16),
-            const RoleSwitchCard(currentRole: ShipmentRole.sender),
             const SizedBox(height: 16),
             Text(
               context.l10n.quickActions,

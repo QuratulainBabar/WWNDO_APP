@@ -11,7 +11,8 @@ final class WwngoCrossProximity: NSObject {
   private let methodChannelName = "com.wwngo.app/cross_proximity"
   private let eventChannelName = "com.wwngo.app/cross_proximity_events"
 
-  private let serviceUUID = CBUUID(string: "A1B2C3D4-E5F6-4789-A012-34567890ABCD")
+  /// 16-bit UUID (must match Android WwngoCrossProximity).
+  private let serviceUUID = CBUUID(string: "A1B2")
   private let manufacturerId: UInt16 = 0x18FF
   private let platformAndroid: UInt8 = 1
   /// Strong signal only — backs nearly together.

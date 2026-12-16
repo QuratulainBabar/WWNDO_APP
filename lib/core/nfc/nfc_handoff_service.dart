@@ -200,9 +200,14 @@ class NfcHandoffService {
         if (completer.isCompleted) return;
         final raw = event?.toString() ?? '';
         if (raw.startsWith('error:')) {
-          // Soft errors (permission prompt, BT off) — keep waiting until timeout
-          // unless it's a hard failure; surface as status when useful.
-          onStatus?.call(raw.substring(6));
+          // Soft BLE errors — keep waiting; never show raw advertise codes.
+          final msg = raw.substring(6);
+          if (msg.toLowerCase().contains('advertise failed')) return;
+          if (msg.toLowerCase().contains('permission') ||
+              msg.toLowerCase().contains('turn on bluetooth') ||
+              msg.toLowerCase().contains('unavailable')) {
+            onStatus?.call(msg);
+          }
           return;
         }
         if (!raw.startsWith('peer:')) return;

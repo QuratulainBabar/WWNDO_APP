@@ -11,7 +11,6 @@ import android.bluetooth.le.AdvertiseSettings;
 import android.bluetooth.le.BluetoothLeAdvertiser;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
-import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
 import android.content.pm.PackageManager;
@@ -25,7 +24,6 @@ import androidx.core.content.ContextCompat;
 import io.flutter.plugin.common.EventChannel;
 import io.flutter.plugin.common.MethodChannel;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
 import java.util.UUID;
 
 /**
@@ -36,8 +34,9 @@ public final class WwngoCrossProximity {
   public static final String METHOD_CHANNEL = "com.wwngo.app/cross_proximity";
   public static final String EVENT_CHANNEL = "com.wwngo.app/cross_proximity_events";
 
+  /** 16-bit BLE UUID — full 128-bit UUID + mfg data exceeds the 31-byte adv limit. */
   private static final UUID SERVICE_UUID =
-      UUID.fromString("a1b2c3d4-e5f6-4789-a012-34567890abcd");
+      UUID.fromString("0000a1b2-0000-1000-8000-00805f9b34fb");
   private static final ParcelUuid SERVICE_PARCEL = new ParcelUuid(SERVICE_UUID);
   private static final int MANUFACTURER_ID = 0x18FF;
   private static final byte PLATFORM_ANDROID = 1;
@@ -45,6 +44,8 @@ public final class WwngoCrossProximity {
   /** Strong signal only — backs nearly together, not room-scale. */
   private static final int MIN_RSSI = -55;
   private static final int PERMISSION_REQ = 7719;
+  /** AdvertiseCallback.ADVERTISE_FAILED_DATA_TOO_LARGE */
+  private static final int ADV_FAIL_DATA_TOO_LARGE = 1;
 
   private final Activity activity;
   private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -59,11 +60,20 @@ public final class WwngoCrossProximity {
   private BluetoothLeAdvertiser advertiser;
   private BluetoothLeScanner scanner;
 
+  private boolean advertiseCompactFallbackTried = false;
+
   private final AdvertiseCallback advertiseCallback =
       new AdvertiseCallback() {
         @Override
         public void onStartFailure(int errorCode) {
-          emit("error:BLE advertise failed (" + errorCode + ")");
+          // (1) DATA_TOO_LARGE — retry with manufacturer-only packet once.
+          if (errorCode == ADV_FAIL_DATA_TOO_LARGE && !advertiseCompactFallbackTried) {
+            advertiseCompactFallbackTried = true;
+            startAdvertisingCompact();
+            return;
+          }
+          // Keep scanning; don't surface raw BLE codes on the NFC screen.
+          android.util.Log.w("WwngoCrossProximity", "BLE advertise failed: " + errorCode);
         }
       };
 
@@ -170,37 +180,83 @@ public final class WwngoCrossProximity {
       advertiser = adapter.getBluetoothLeAdvertiser();
       scanner = adapter.getBluetoothLeScanner();
       if (advertiser == null || scanner == null) {
-        emit("error:BLE advertiser/scanner unavailable");
+        emit("error:Bluetooth LE unavailable on this phone");
         return;
       }
 
+      advertiseCompactFallbackTried = false;
+      // Stop any previous session so we don't hit ALREADY_STARTED.
+      try {
+        advertiser.stopAdvertising(advertiseCallback);
+      } catch (Exception ignored) {
+      }
+
+      // Primary packet: 16-bit service UUID + compact mfg payload (fits 31-byte limit).
+      // Scan response carries the same mfg data for stacks that merge it.
       byte[] payload = buildPayload(PLATFORM_ANDROID, shortToken(sessionToken));
-      AdvertiseSettings settings =
-          new AdvertiseSettings.Builder()
-              .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
-              .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
-              .setConnectable(false)
-              .setTimeout(0)
-              .build();
+      AdvertiseSettings settings = advertiseSettings();
       AdvertiseData data =
           new AdvertiseData.Builder()
               .setIncludeDeviceName(false)
               .addServiceUuid(SERVICE_PARCEL)
               .addManufacturerData(MANUFACTURER_ID, payload)
               .build();
-      advertiser.startAdvertising(settings, data, advertiseCallback);
+      AdvertiseData scanResponse =
+          new AdvertiseData.Builder()
+              .setIncludeDeviceName(false)
+              .addManufacturerData(MANUFACTURER_ID, payload)
+              .build();
+      advertiser.startAdvertising(settings, data, scanResponse, advertiseCallback);
 
+      try {
+        scanner.stopScan(scanCallback);
+      } catch (Exception ignored) {
+      }
       ScanSettings scanSettings =
           new ScanSettings.Builder()
               .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
               .build();
-      ScanFilter filter = new ScanFilter.Builder().setServiceUuid(SERVICE_PARCEL).build();
-      scanner.startScan(Collections.singletonList(filter), scanSettings, scanCallback);
+      // No service filter: iPhone ads use local name, not always our UUID.
+      scanner.startScan(null, scanSettings, scanCallback);
     } catch (SecurityException se) {
       emit("error:Bluetooth permission required for Android–iPhone handoff");
     } catch (Exception e) {
       emit("error:" + (e.getMessage() == null ? "BLE start failed" : e.getMessage()));
     }
+  }
+
+  @SuppressLint("MissingPermission")
+  private void startAdvertisingCompact() {
+    if (!active || advertiser == null) return;
+    try {
+      try {
+        advertiser.stopAdvertising(advertiseCallback);
+      } catch (Exception ignored) {
+      }
+      byte[] payload = buildPayload(PLATFORM_ANDROID, shortToken(sessionToken));
+      AdvertiseData data =
+          new AdvertiseData.Builder()
+              .setIncludeDeviceName(false)
+              .addManufacturerData(MANUFACTURER_ID, payload)
+              .build();
+      AdvertiseData scanResponse =
+          new AdvertiseData.Builder()
+              .setIncludeDeviceName(false)
+              .addServiceUuid(SERVICE_PARCEL)
+              .build();
+      advertiser.startAdvertising(advertiseSettings(), data, scanResponse, advertiseCallback);
+    } catch (Exception e) {
+      android.util.Log.w("WwngoCrossProximity", "compact advertise failed", e);
+    }
+  }
+
+  private static AdvertiseSettings advertiseSettings() {
+    return new AdvertiseSettings.Builder()
+        .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+        .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
+        .setConnectable(false)
+        .setTimeout(0)
+        .build();
   }
 
   @SuppressLint("MissingPermission")
@@ -237,6 +293,7 @@ public final class WwngoCrossProximity {
   public void stop() {
     active = false;
     pendingStart = null;
+    advertiseCompactFallbackTried = false;
     try {
       if (advertiser != null) {
         advertiser.stopAdvertising(advertiseCallback);
@@ -296,10 +353,11 @@ public final class WwngoCrossProximity {
   }
 
   private static byte[] buildPayload(byte platform, String shortTok) {
+    // Keep manufacturer payload tiny so adv + UUID stays under 31 bytes.
     byte[] tok = shortTok.getBytes(StandardCharsets.UTF_8);
-    if (tok.length > 20) {
-      byte[] clipped = new byte[20];
-      System.arraycopy(tok, 0, clipped, 0, 20);
+    if (tok.length > 12) {
+      byte[] clipped = new byte[12];
+      System.arraycopy(tok, 0, clipped, 0, 12);
       tok = clipped;
     }
     byte[] out = new byte[1 + tok.length];
